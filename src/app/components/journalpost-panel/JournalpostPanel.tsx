@@ -1,10 +1,11 @@
-import React from 'react';
+import React, { useState } from 'react';
 
 import { FormattedMessage, useIntl } from 'react-intl';
 import { useSelector } from 'react-redux';
 import { ExternalLinkIcon } from '@navikt/aksel-icons';
-import { Box, HStack, Link } from '@navikt/ds-react';
+import { BodyLong, Box, Button, CopyButton, HStack, Link } from '@navikt/ds-react';
 
+import { PunsjDialog } from 'app/components/PunsjDialog';
 import { DokumenttypeForkortelse, dokumenttyperMedBehandlingsårValg, FordelingDokumenttype } from 'app/models/enums';
 import { finnVisningsnavnForSakstype, getModiaPath } from 'app/utils';
 import { RootStateType } from '../../state/RootState';
@@ -16,6 +17,61 @@ import './journalpostPanel.css';
 interface Props {
     journalposter?: string[];
 }
+
+// Midlertidig: Modia ignorerer fnr i URL-en (navikt/modiapersonoversikt#3756) og åpner aktiv bruker fra contextholder.
+const ModiaLenke = ({ modiaPath, ident }: { modiaPath: string; ident?: string }) => {
+    const intl = useIntl();
+    const [open, setOpen] = useState(false);
+
+    return (
+        <>
+            <Link
+                as="button"
+                type="button"
+                className="modia-lenke"
+                aria-haspopup="dialog"
+                onClick={() => setOpen(true)}
+            >
+                <FormattedMessage id="modia.lenke" />
+                <ExternalLinkIcon title="Se dialog i Modia" />
+            </Link>
+            <PunsjDialog open={open} onOpenChange={setOpen} interactionMode="blocking" width="small">
+                <PunsjDialog.Header>
+                    <PunsjDialog.Title>
+                        <FormattedMessage id="modia.advarsel.tittel" />
+                    </PunsjDialog.Title>
+                </PunsjDialog.Header>
+                <PunsjDialog.Body>
+                    <BodyLong spacing>
+                        <FormattedMessage id="modia.advarsel.tekst" />
+                    </BodyLong>
+                    {ident && (
+                        <CopyButton
+                            copyText={ident}
+                            text={intlHelper(intl, 'modia.advarsel.kopierIdent')}
+                            size="small"
+                        />
+                    )}
+                </PunsjDialog.Body>
+                <PunsjDialog.Footer>
+                    <Button
+                        as="a"
+                        size="small"
+                        href={modiaPath}
+                        icon={<ExternalLinkIcon aria-hidden />}
+                        iconPosition="right"
+                        onClick={() => setOpen(false)}
+                    >
+                        <FormattedMessage id="modia.advarsel.gaaTilModia" />
+                    </Button>
+                    <Button variant="secondary" size="small" type="button" onClick={() => setOpen(false)}>
+                        <FormattedMessage id="skjema.knapp.avbryt" />
+                    </Button>
+                </PunsjDialog.Footer>
+            </PunsjDialog>
+        </>
+    );
+};
 
 export const JournalpostPanel: React.FC<Props> = ({ journalposter }: Props) => {
     const intl = useIntl();
@@ -51,10 +107,7 @@ export const JournalpostPanel: React.FC<Props> = ({ journalposter }: Props) => {
 
                 {modiaPath && (
                     <div className="flex-auto">
-                        <Link className="modia-lenke" href={modiaPath}>
-                            <FormattedMessage id="modia.lenke" />
-                            <ExternalLinkIcon title="Se dialog i Modia" />
-                        </Link>
+                        <ModiaLenke modiaPath={modiaPath} ident={ident} />
                     </div>
                 )}
             </HStack>
