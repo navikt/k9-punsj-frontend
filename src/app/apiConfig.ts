@@ -1,6 +1,7 @@
 const BASE_PATHS = {
     K9_PUNSJ: '/api/k9-punsj',
     K9_FORMIDLING: '/api/k9-formidling',
+    MODIACONTEXTHOLDER: '/api/modiacontextholder',
 };
 
 export const ApiPath = {
@@ -90,4 +91,7 @@ export const ApiPath = {
     // Formidling backend
     BREV_MALER: `${BASE_PATHS.K9_FORMIDLING}/brev/maler`,
     BREV_FORHAANDSVIS: `${BASE_PATHS.K9_FORMIDLING}/brev/forhaandsvis`,
+
+    // modiacontextholder
+    MODIA_FNR_CODE_GENERATE: `${BASE_PATHS.MODIACONTEXTHOLDER}/fnr-code/generate`,
 };

@@ -5,14 +5,25 @@ import userEvent from '@testing-library/user-event';
 import { Provider } from 'react-redux';
 import { legacy_createStore as createStore } from 'redux';
 
+import { ApiPath } from 'app/apiConfig';
 import { JournalpostPanel } from 'app/components/journalpost-panel/JournalpostPanel';
+import { navigateTo } from 'app/utils/browserUtils';
 import { renderWithIntl } from '../testUtils';
+
+vi.mock('app/utils/browserUtils', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('app/utils/browserUtils')>()),
+    navigateTo: vi.fn(),
+}));
+
+const fnr = '12345678910';
+const fnrCode = '3f2b8c1e-7d4a-4f6b-9c2d-1a2b3c4d5e6f';
+const modiaBaseUrl = 'https://modiapersonoversikt.intern.dev.nav.no/';
 
 const renderPanel = () => {
     const store = createStore(() => ({
-        felles: { journalpost: { journalpostId: '123', norskIdent: '12345678910' } },
+        felles: { journalpost: { journalpostId: '123', norskIdent: fnr } },
         fordelingState: {},
-        identState: { søkerId: '12345678910' },
+        identState: { søkerId: fnr },
     }));
 
     renderWithIntl(
@@ -23,7 +34,66 @@ const renderPanel = () => {
 };
 
 describe('JournalpostPanel', () => {
-    it('viser advarsel om Modia før saksbehandler går videre', async () => {
+    const fetchMock = vi.fn();
+
+    beforeEach(() => {
+        vi.stubGlobal('fetch', fetchMock);
+    });
+
+    afterEach(() => {
+        fetchMock.mockReset();
+        vi.mocked(navigateTo).mockReset();
+        vi.unstubAllGlobals();
+    });
+
+    it('åpner Modia med engangskode uten fnr i URL-en', async () => {
+        fetchMock.mockResolvedValue({ ok: true, status: 200, json: async () => ({ fnr, code: fnrCode }) });
+        const user = userEvent.setup();
+        renderPanel();
+
+        await user.click(screen.getByRole('button', { name: /Se dialog i Modia/ }));
+
+        await waitFor(() => expect(navigateTo).toHaveBeenCalledTimes(1));
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+        const [url, init] = fetchMock.mock.calls[0];
+        expect(url).toBe(ApiPath.MODIA_FNR_CODE_GENERATE);
+        expect(url).toBe('/api/modiacontextholder/fnr-code/generate');
+        expect(init).toMatchObject({ method: 'post', credentials: 'include' });
+        expect(JSON.parse(init.body)).toEqual({ fnr });
+
+        const modiaUrl = vi.mocked(navigateTo).mock.calls[0][0];
+        expect(modiaUrl).toBe(`${modiaBaseUrl}?sokFnrCode=${fnrCode}`);
+        expect(modiaUrl).not.toContain(fnr);
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    it('henter bare én kode ved dobbeltklikk mens kallet pågår', async () => {
+        let svar: (value: unknown) => void = () => {};
+        fetchMock.mockReturnValue(
+            new Promise((resolve) => {
+                svar = resolve;
+            }),
+        );
+        const user = userEvent.setup();
+        renderPanel();
+
+        const lenke = screen.getByRole('button', { name: /Se dialog i Modia/ });
+        await user.dblClick(lenke);
+
+        expect(lenke).toHaveAttribute('aria-disabled', 'true');
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+
+        svar({ ok: true, status: 200, json: async () => ({ fnr, code: fnrCode }) });
+        await waitFor(() => expect(navigateTo).toHaveBeenCalledTimes(1));
+        await waitFor(() => expect(lenke).not.toHaveAttribute('aria-disabled'));
+    });
+
+    it.each([
+        ['feilstatus', () => fetchMock.mockResolvedValue({ ok: false, status: 500, json: async () => ({}) })],
+        ['nettverksfeil', () => fetchMock.mockRejectedValue(new TypeError('Failed to fetch'))],
+        ['manglende kode', () => fetchMock.mockResolvedValue({ ok: true, status: 200, json: async () => ({ fnr }) })],
+    ])('viser advarsel med lenke til Modia uten fnr ved %s', async (_beskrivelse, settOppFeil) => {
+        settOppFeil();
         const user = userEvent.setup();
         renderPanel();
 
@@ -32,10 +102,11 @@ describe('JournalpostPanel', () => {
         await user.click(screen.getByRole('button', { name: /Se dialog i Modia/ }));
 
         const dialog = await screen.findByRole('dialog', { name: 'Modia kan vise feil person' });
-        expect(within(dialog).getByRole('button', { name: 'Gå til Modia' })).toHaveAttribute(
-            'href',
-            expect.stringContaining('modiapersonoversikt'),
-        );
+        const gåTilModia = within(dialog).getByRole('button', { name: 'Gå til Modia' });
+        expect(gåTilModia).toHaveAttribute('href', modiaBaseUrl);
+        expect(gåTilModia.getAttribute('href')).not.toContain(fnr);
+        expect(within(dialog).getByRole('button', { name: 'Kopier søkers ID' })).toBeInTheDocument();
+        expect(navigateTo).not.toHaveBeenCalled();
 
         await user.click(within(dialog).getByRole('button', { name: 'Avbryt' }));
         await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());

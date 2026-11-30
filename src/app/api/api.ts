@@ -6,6 +6,7 @@ import { IAlleJournalposterPerIdent } from 'app/models/types/Journalpost/Journal
 import { IKopierJournalpost } from 'app/models/types/RequestBodies';
 import Fagsak, { FagsakForSelect } from 'app/types/Fagsak';
 import { get, post } from 'app/utils';
+import { logApiError } from 'app/utils/logUtils';
 import { ArbeidsgivereResponse } from '../models/types/ArbeidsgivereResponse';
 
 export const finnArbeidsgivere = (
@@ -183,3 +184,26 @@ export const getJournalpostEtterKopiering = (journalpostid: string): Promise<IJo
 
 export const getPersonInfo = (norskIdent: string, callback: (response: Response, data: Person) => void) =>
     get(ApiPath.PERSON, undefined, { 'X-Nav-NorskIdent': norskIdent }, callback);
+
+const MODIA_FNR_CODE_TIMEOUT_MS = 10000;
+
+// Bruker fetch direkte slik at feil gir advarselsdialogen i stedet for innloggingsvindu og nytt forsøk
+export const genererModiaFnrCode = async (fnr: string): Promise<string> => {
+    const response = await fetch(ApiPath.MODIA_FNR_CODE_GENERATE, {
+        method: 'post',
+        credentials: 'include',
+        body: JSON.stringify({ fnr }),
+        headers: { 'Content-Type': 'application/json' },
+        signal: AbortSignal.timeout(MODIA_FNR_CODE_TIMEOUT_MS),
+    });
+    if (!response.ok) {
+        logApiError(response, 'POST');
+        throw Error('Kunne ikke hente kode for oppslag i Modia.');
+    }
+    const data: unknown = await response.json();
+    const code = typeof data === 'object' && data !== null ? (data as { code?: unknown }).code : undefined;
+    if (typeof code !== 'string' || code.length === 0) {
+        throw Error('Mangler kode for oppslag i Modia.');
+    }
+    return code;
+};

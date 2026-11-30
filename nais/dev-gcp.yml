@@ -1,7 +1,9 @@
 ingresses:
     - https://k9-punsj-frontend.intern.dev.nav.no
 outboundRules:
-    - k9-punsj
+    - application: k9-punsj
+    - application: modiacontextholder
+      namespace: personoversikt
 outboundExternalHosts:
     - k9-formidling.dev-fss-pub.nais.io
 azureTenant: trygdeetaten.no
@@ -12,6 +14,9 @@ proxyRedirects:
     - path: '/api/k9-formidling'
       scope: 'api://dev-fss.k9saksbehandling.k9-formidling/.default'
       url: 'https://k9-formidling.dev-fss-pub.nais.io'
+    - path: '/api/modiacontextholder'
+      scope: 'api://dev-gcp.personoversikt.modiacontextholder/.default'
+      url: 'http://modiacontextholder.personoversikt'
 observability:
     autoInstrumentation:
         enabled: true
