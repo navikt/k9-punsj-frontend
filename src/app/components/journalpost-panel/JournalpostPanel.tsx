@@ -1,13 +1,20 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 
 import { FormattedMessage, useIntl } from 'react-intl';
 import { useSelector } from 'react-redux';
 import { ExternalLinkIcon } from '@navikt/aksel-icons';
-import { BodyLong, Box, Button, CopyButton, HStack, Link } from '@navikt/ds-react';
+import { BodyLong, Box, Button, CopyButton, HStack, Link, Loader } from '@navikt/ds-react';
 
+import { genererModiaFnrCode } from 'app/api/api';
 import { PunsjDialog } from 'app/components/PunsjDialog';
 import { DokumenttypeForkortelse, dokumenttyperMedBehandlingsårValg, FordelingDokumenttype } from 'app/models/enums';
-import { finnVisningsnavnForSakstype, getModiaPath } from 'app/utils';
+import {
+    finnVisningsnavnForSakstype,
+    getEnvironmentVariable,
+    getModiaBaseUrl,
+    getModiaUrlWithFnrCode,
+    navigateTo,
+} from 'app/utils';
 import { RootStateType } from '../../state/RootState';
 import intlHelper from '../../utils/intlUtils';
 import LabelValue from '../skjema/LabelValue';
@@ -18,10 +25,46 @@ interface Props {
     journalposter?: string[];
 }
 
-// Midlertidig: Modia ignorerer fnr i URL-en (navikt/modiapersonoversikt#3756) og åpner aktiv bruker fra contextholder.
-const ModiaLenke = ({ modiaPath, ident }: { modiaPath: string; ident?: string }) => {
+// Vi vil ikke ha fnr i URL-en, så vi henter en kortlivet kode fra modiacontextholder og åpner Modia med ?sokFnrCode=.
+// Feiler det, eller er MODIA_SOK_FNR_CODE_ENABLED av, vises en advarsel, siden lenken uten kode åpner personen som
+// allerede er aktiv i Modia.
+const ModiaLenke = ({ modiaBaseUrl, ident }: { modiaBaseUrl: string; ident: string }) => {
     const intl = useIntl();
-    const [open, setOpen] = useState(false);
+    const brukModiaKode = getEnvironmentVariable('MODIA_SOK_FNR_CODE_ENABLED') === 'true';
+    const [visAdvarsel, setVisAdvarsel] = useState(false);
+    const [laster, setLaster] = useState(false);
+    const forespørselRef = useRef<AbortController | null>(null);
+
+    // Et svar som kommer etter at panelet er fjernet, skal ikke åpne Modia
+    useEffect(() => () => forespørselRef.current?.abort(), []);
+
+    const åpneModia = async () => {
+        if (!brukModiaKode) {
+            setVisAdvarsel(true);
+            return;
+        }
+        if (forespørselRef.current) {
+            return;
+        }
+        const forespørsel = new AbortController();
+        forespørselRef.current = forespørsel;
+        setLaster(true);
+        try {
+            const fnrCode = await genererModiaFnrCode(ident, forespørsel.signal);
+            if (!forespørsel.signal.aborted) {
+                navigateTo(getModiaUrlWithFnrCode(modiaBaseUrl, fnrCode));
+            }
+        } catch {
+            if (!forespørsel.signal.aborted) {
+                setVisAdvarsel(true);
+            }
+        } finally {
+            forespørselRef.current = null;
+            if (!forespørsel.signal.aborted) {
+                setLaster(false);
+            }
+        }
+    };
 
     return (
         <>
@@ -29,13 +72,17 @@ const ModiaLenke = ({ modiaPath, ident }: { modiaPath: string; ident?: string })
                 as="button"
                 type="button"
                 className="modia-lenke"
-                aria-haspopup="dialog"
-                onClick={() => setOpen(true)}
+                aria-disabled={laster || undefined}
+                onClick={åpneModia}
             >
                 <FormattedMessage id="modia.lenke" />
-                <ExternalLinkIcon title="Se dialog i Modia" />
+                {laster ? (
+                    <Loader size="xsmall" title={intlHelper(intl, 'modia.laster')} />
+                ) : (
+                    <ExternalLinkIcon title="Se dialog i Modia" />
+                )}
             </Link>
-            <PunsjDialog open={open} onOpenChange={setOpen} interactionMode="blocking" width="small">
+            <PunsjDialog open={visAdvarsel} onOpenChange={setVisAdvarsel} interactionMode="blocking" width="small">
                 <PunsjDialog.Header>
                     <PunsjDialog.Title>
                         <FormattedMessage id="modia.advarsel.tittel" />
@@ -45,26 +92,20 @@ const ModiaLenke = ({ modiaPath, ident }: { modiaPath: string; ident?: string })
                     <BodyLong spacing>
                         <FormattedMessage id="modia.advarsel.tekst" />
                     </BodyLong>
-                    {ident && (
-                        <CopyButton
-                            copyText={ident}
-                            text={intlHelper(intl, 'modia.advarsel.kopierIdent')}
-                            size="small"
-                        />
-                    )}
+                    <CopyButton copyText={ident} text={intlHelper(intl, 'modia.advarsel.kopierIdent')} size="small" />
                 </PunsjDialog.Body>
                 <PunsjDialog.Footer>
                     <Button
                         as="a"
                         size="small"
-                        href={modiaPath}
+                        href={modiaBaseUrl}
                         icon={<ExternalLinkIcon aria-hidden />}
                         iconPosition="right"
-                        onClick={() => setOpen(false)}
+                        onClick={() => setVisAdvarsel(false)}
                     >
                         <FormattedMessage id="modia.advarsel.gaaTilModia" />
                     </Button>
-                    <Button variant="secondary" size="small" type="button" onClick={() => setOpen(false)}>
+                    <Button variant="secondary" size="small" type="button" onClick={() => setVisAdvarsel(false)}>
                         <FormattedMessage id="skjema.knapp.avbryt" />
                     </Button>
                 </PunsjDialog.Footer>
@@ -81,7 +122,7 @@ export const JournalpostPanel: React.FC<Props> = ({ journalposter }: Props) => {
     const { søkerId, pleietrengendeId, annenPart } = useSelector((state: RootStateType) => state.identState);
 
     const ident = søkerId || journalpost?.norskIdent;
-    const modiaPath = getModiaPath(ident);
+    const modiaBaseUrl = getModiaBaseUrl();
 
     const visSakstype = !!fordelingState.fagsak?.sakstype || !!journalpost?.sak?.sakstype;
     const visPleietrengendeId = pleietrengendeId || journalpost?.sak?.pleietrengendeIdent;
@@ -105,9 +146,10 @@ export const JournalpostPanel: React.FC<Props> = ({ journalposter }: Props) => {
                     visKopier
                 />
 
-                {modiaPath && (
+                {ident && modiaBaseUrl && (
                     <div className="flex-auto">
-                        <ModiaLenke modiaPath={modiaPath} ident={ident} />
+                        {/* Ny instans per søker, så et ventende svar og en åpen advarsel for forrige søker forkastes */}
+                        <ModiaLenke key={ident} modiaBaseUrl={modiaBaseUrl} ident={ident} />
                     </div>
                 )}
             </HStack>

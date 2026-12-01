@@ -2,6 +2,12 @@
 
 Kort logg over merkbare repo-endringer og oppsettendringer.
 
+### Modia med engangskode fra modiacontextholder (2026-11-30)
+
+- La til proxy-rute `/api/modiacontextholder` med OBO-token, outbound-regel til `modiacontextholder` i `personoversikt` og `proxyRedirects` i dev og prod. Proxyen slipper bare gjennom `POST /fnr-code/generate`.
+- Outbound-regler i Nais-malen støtter nå valgfritt `namespace`.
+- Ny miljøvariabel `MODIA_SOK_FNR_CODE_ENABLED`: `'true'` i dev-gcp og lokalt, `'false'` i prod-gcp.
+
 ### Rettet tomme outbound-regler i prod (2026-11-18)
 
 - Utelater `accessPolicy.outbound.rules` når `outboundRules` mangler eller er tom, slik at prod-manifestet ikke inneholder `rules: null`. Eksisterende nettverkstilgang er uendret.
