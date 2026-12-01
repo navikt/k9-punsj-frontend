@@ -2,6 +2,10 @@
 
 Kort logg over merkbare repo-endringer og oppsettendringer.
 
+### Rettet outbound-regler uten namespace i dev (2026-12-01)
+
+- Deploy til dev-gcp feilet fordi Nais-templatingen (raymond) ga feil innrykk når en outbound-regel manglet `namespace`. `{{#if namespace}}` står nå på samme linje som verdien. Prod-manifestet er uendret.
+
 ### Modia med engangskode fra modiacontextholder (2026-11-30)
 
 - La til proxy-rute `/api/modiacontextholder` med OBO-token, outbound-regel til `modiacontextholder` i `personoversikt` og `proxyRedirects` i dev og prod. Proxyen slipper bare gjennom `POST /fnr-code/generate`.
