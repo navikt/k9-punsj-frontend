@@ -1972,9 +1972,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@navikt/aksel@npm:8.23.0":
-  version: 8.23.0
-  resolution: "@navikt/aksel@npm:8.23.0::__archiveUrl=https%3A%2F%2Fnpm.pkg.github.com%2Fdownload%2F%40navikt%2Faksel%2F8.23.0%2F41cb4892dc572b37ea98e0bf24545b0da5efd6a7"
+"@navikt/aksel@npm:8.23.1":
+  version: 8.23.1
+  resolution: "@navikt/aksel@npm:8.23.1::__archiveUrl=https%3A%2F%2Fnpm.pkg.github.com%2Fdownload%2F%40navikt%2Faksel%2F8.23.1%2Ff3abb2fe26533b57fd9f1ae532afa3416d60771c"
   dependencies:
     chalk: "npm:6.0.1"
     cli-progress: "npm:3.12.0"
@@ -1988,7 +1988,7 @@ __metadata:
     lodash: "npm:4.18.1"
   bin:
     aksel: dist/index.js
-  checksum: 10/e087a59857349334621b45d198b8eced4b6e7925a801c19c8d5e6e6b33bf65b33b57fc8086818c26aabc15a80c2b391e49ded6f15b86ff8c8a66b19ba171c55e
+  checksum: 10/9d29dc272dbe386f75407ecd73ed48b96688933314666ee9bd697101944316ab701e0cb0bf8ad9f3db4d572e818ead7d93b732f829995d4925ffb4ac0868bb02
   languageName: node
   linkType: hard
 
@@ -7539,7 +7539,7 @@ __metadata:
     "@grafana/faro-web-sdk": "npm:2.12.1"
     "@k9-punsj-frontend/server": "workspace:"
     "@nais/apm": "npm:0.7.3"
-    "@navikt/aksel": "npm:8.23.0"
+    "@navikt/aksel": "npm:8.23.1"
     "@navikt/aksel-icons": "npm:8.23.0"
     "@navikt/ds-css": "npm:8.23.0"
     "@navikt/ds-react": "npm:8.23.0"
