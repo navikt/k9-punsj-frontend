@@ -13,7 +13,6 @@ import {
     getEnvironmentVariable,
     getModiaBaseUrl,
     getModiaUrlWithFnrCode,
-    navigateTo,
 } from 'app/utils';
 import { RootStateType } from '../../state/RootState';
 import intlHelper from '../../utils/intlUtils';
@@ -46,15 +45,25 @@ const ModiaLenke = ({ modiaBaseUrl, ident }: { modiaBaseUrl: string; ident: stri
         if (forespørselRef.current) {
             return;
         }
+        // Fanen må åpnes synkront i klikket, ellers blokkeres den av nettleseren
+        const fane = window.open('', '_blank');
+        if (!fane) {
+            setVisAdvarsel(true);
+            return;
+        }
+        fane.opener = null;
         const forespørsel = new AbortController();
         forespørselRef.current = forespørsel;
         setLaster(true);
         try {
             const fnrCode = await genererModiaFnrCode(ident, forespørsel.signal);
-            if (!forespørsel.signal.aborted) {
-                navigateTo(getModiaUrlWithFnrCode(modiaBaseUrl, fnrCode));
+            if (forespørsel.signal.aborted) {
+                fane.close();
+            } else {
+                fane.location.replace(getModiaUrlWithFnrCode(modiaBaseUrl, fnrCode));
             }
         } catch {
+            fane.close();
             if (!forespørsel.signal.aborted) {
                 setVisAdvarsel(true);
             }
@@ -99,6 +108,8 @@ const ModiaLenke = ({ modiaBaseUrl, ident }: { modiaBaseUrl: string; ident: stri
                         as="a"
                         size="small"
                         href={modiaBaseUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
                         icon={<ExternalLinkIcon aria-hidden />}
                         iconPosition="right"
                         onClick={() => setVisAdvarsel(false)}
