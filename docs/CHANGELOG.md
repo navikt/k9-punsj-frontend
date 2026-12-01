@@ -68,6 +68,11 @@ Kort logg over merkbare repo-endringer og oppsettendringer.
 
 ### Migrering fra Cypress til Playwright og komponenttester
 
+#### 2026-11-25 — Verifiserte bevarte journalposter ved gjenopptatte søknader
+
+- Playwright-reisene for PSB, OMPAO og OMPMA starter fra en påbegynt søknad som bare har en tidligere journalpost, og kontrollerer at gjeldende journalpost legges til uten å miste den tidligere i PUT-kroppen, i utkastet ved innsending og i kvitteringen som utledes fra utkastet. Innsendingskroppen er uendret (`norskIdent`, `soeknadId`).
+- OMPMA har en egen gjenopptatt reise, siden opprettelsen i hovedreisen alltid returnerer en ny søknad med bare gjeldende journalpost. Valideringsforespørselen i OMPMA sjekkes ikke for journalposter, fordi den bygges fra Formik-verdiene uten gjeldende journalpost. Dette er en kjent begrensning som ikke er løst.
+
 #### 2026-11-25 — Avviste ubehandlede API-kall i Playwright-testmodus
 
 - MSW 3.0.4-policyen bruker `HttpNetworkFrame` fra `msw/experimental`. `defaults.error()` skriver metode- og stidiagnostikk; `frame.errorWith(Response.error())` avviser forespørselen som en nettverksfeil. Testmodus avviser ubehandlede `/api/`-kall, med unntak for GET og HEAD på den lokale mock-PDF-ruten. Vanlig utvikling og ikke-API-ressurser bruker fortsatt bypass; produksjon starter ikke MSW.

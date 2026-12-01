@@ -15,6 +15,7 @@ const REDIGERT_DATO_ISO = '2020-03-14';
 const FEIL_DATO = '15.03.2020';
 const FEIL_DATO_ISO = '2020-03-15';
 const GJENOPPRETTET_KLOKKESLETT = '13:15';
+const TIDLIGERE_JOURNALPOST_ID = '930398';
 
 const isResponse = (response: import('@playwright/test').Response, method: string, path: string) =>
     response.request().method() === method && new URL(response.url()).pathname === path;
@@ -25,6 +26,60 @@ const expectApplicantHeader = async (request: Request) => {
     expect(await request.allHeaders()).toMatchObject({ 'x-nav-norskident': SØKER_ID });
 };
 
+type PsbTestWindow = Window & { __psbDraftVedInnsending?: { journalposter: string[] } };
+
+// Installeres før navigasjon slik at den første GET-en returnerer en søknad som bare har en tidligere journalpost.
+async function installResumedDraftHandlers(page: import('@playwright/test').Page) {
+    await page.addInitScript(
+        ({ applicationPath, updatePath, validationPath, submitPath, application, validation }) => {
+            Object.defineProperty(window, 'msw', {
+                configurable: true,
+                set(msw: NonNullable<Window['msw']>) {
+                    Object.defineProperty(window, 'msw', { configurable: true, value: msw, writable: true });
+
+                    let savedApplication = application;
+                    const receiptFor = (draft: typeof application, mottattDato: string) => ({
+                        ...validation,
+                        mottattDato: `${mottattDato}T10:53:00.000Z`,
+                        journalposter: draft.journalposter.map((journalpostId: string) => ({
+                            ...validation.journalposter[0],
+                            journalpostId,
+                        })),
+                    });
+
+                    msw.worker.use(
+                        msw.http.get(applicationPath, () => msw.HttpResponse.json(savedApplication, { status: 200 })),
+                        msw.http.put(updatePath, async ({ request }) => {
+                            savedApplication = (await request.json()) as typeof application;
+                            return msw.HttpResponse.json(savedApplication, { status: 200 });
+                        }),
+                        msw.http.post(validationPath, async ({ request }) => {
+                            const validated = (await request.json()) as typeof application;
+                            return msw.HttpResponse.json(receiptFor(validated, validated.mottattDato), { status: 202 });
+                        }),
+                        msw.http.post(submitPath, () => {
+                            (window as PsbTestWindow).__psbDraftVedInnsending = {
+                                journalposter: [...savedApplication.journalposter],
+                            };
+                            return msw.HttpResponse.json(receiptFor(savedApplication, savedApplication.mottattDato), {
+                                status: 202,
+                            });
+                        }),
+                    );
+                },
+            });
+        },
+        {
+            applicationPath: ApiPath.PSB_SOKNAD_GET.replace('{id}', SØKNAD_ID),
+            updatePath: ApiPath.PSB_SOKNAD_UPDATE,
+            validationPath: ApiPath.PSB_SOKNAD_VALIDER,
+            submitPath: ApiPath.PSB_SOKNAD_SUBMIT,
+            application: { ...pleiepengerSoknadSomKanSendesInn, journalposter: [TIDLIGERE_JOURNALPOST_ID] },
+            validation: pleiepengerSoknadValidering,
+        },
+    );
+}
+
 test('lagrer og sender inn endret mottaksdato i PSB-skjemaet', async ({ page }) => {
     const applicationPath = ApiPath.PSB_SOKNAD_GET.replace('{id}', SØKNAD_ID);
     const submitRequests: Record<string, unknown>[] = [];
@@ -34,6 +89,9 @@ test('lagrer og sender inn endret mottaksdato i PSB-skjemaet', async ({ page }) 
         }
     });
 
+    const resumedApplication = { ...pleiepengerSoknadSomKanSendesInn, journalposter: [TIDLIGERE_JOURNALPOST_ID] };
+    await installResumedDraftHandlers(page);
+
     const applicationResponsePromise = page.waitForResponse((response) =>
         isResponse(response, 'GET', applicationPath),
     );
@@ -41,44 +99,13 @@ test('lagrer og sender inn endret mottaksdato i PSB-skjemaet', async ({ page }) 
     const applicationResponse = await applicationResponsePromise;
     expect(applicationResponse.status()).toBe(200);
     expect(applicationResponse.fromServiceWorker()).toBe(true);
-    expect(await applicationResponse.json()).toEqual(pleiepengerSoknadSomKanSendesInn);
+    const startingApplication = await applicationResponse.json();
+    expect(startingApplication).toEqual(resumedApplication);
+    expect(startingApplication).toMatchObject({ soeknadId: SØKNAD_ID, soekerId: SØKER_ID });
+    expect(startingApplication.journalposter).not.toContain(JOURNALPOST_ID);
 
     const receivedDate = page.getByTestId('mottattDato');
     await expect(receivedDate).toHaveValue(OPPRINNELIG_DATO);
-    await page.evaluate(
-        ({ updatePath, validationPath, submitPath, application, validation }) => {
-            const msw = window.msw;
-            if (!msw) throw new Error('MSW-testarbeideren er ikke tilgjengelig.');
-
-            let savedApplication = application;
-            const validationResponse = (mottattDato: string) => ({
-                ...validation,
-                mottattDato: `${mottattDato}T10:53:00.000Z`,
-            });
-
-            msw.worker.use(
-                msw.http.put(updatePath, async ({ request }) => {
-                    savedApplication = (await request.json()) as typeof application;
-                    return msw.HttpResponse.json(savedApplication, { status: 200 });
-                }),
-                msw.http.post(validationPath, async ({ request }) => {
-                    savedApplication = (await request.json()) as typeof application;
-                    return msw.HttpResponse.json(validationResponse(savedApplication.mottattDato), { status: 202 });
-                }),
-                msw.http.post(submitPath, () =>
-                    msw.HttpResponse.json(validationResponse(savedApplication.mottattDato), { status: 202 }),
-                ),
-            );
-        },
-        {
-            updatePath: ApiPath.PSB_SOKNAD_UPDATE,
-            validationPath: ApiPath.PSB_SOKNAD_VALIDER,
-            submitPath: ApiPath.PSB_SOKNAD_SUBMIT,
-            application: pleiepengerSoknadSomKanSendesInn,
-            validation: pleiepengerSoknadValidering,
-        },
-    );
-
     const editedSavePromise = page.waitForResponse(
         (response) =>
             isResponse(response, 'PUT', ApiPath.PSB_SOKNAD_UPDATE) &&
@@ -92,8 +119,10 @@ test('lagrer og sender inn endret mottaksdato i PSB-skjemaet', async ({ page }) 
     expect(editedSave.fromServiceWorker()).toBe(true);
     expect(editedSave.request().postDataJSON()).toMatchObject({
         soeknadId: SØKNAD_ID,
+        soekerId: SØKER_ID,
         mottattDato: REDIGERT_DATO_ISO,
     });
+    expect(editedSave.request().postDataJSON().journalposter).toEqual([TIDLIGERE_JOURNALPOST_ID, JOURNALPOST_ID]);
     expect(await editedSave.json()).toMatchObject({
         soeknadId: SØKNAD_ID,
         mottattDato: REDIGERT_DATO_ISO,
@@ -111,6 +140,10 @@ test('lagrer og sender inn endret mottaksdato i PSB-skjemaet', async ({ page }) 
         soeknadId: SØKNAD_ID,
         mottattDato: REDIGERT_DATO_ISO,
     });
+    expect(validationResponse.request().postDataJSON().journalposter).toEqual([
+        TIDLIGERE_JOURNALPOST_ID,
+        JOURNALPOST_ID,
+    ]);
     expect(await validationResponse.json()).toMatchObject({
         søknadId: SØKNAD_ID,
         mottattDato: `${REDIGERT_DATO_ISO}T10:53:00.000Z`,
@@ -133,7 +166,12 @@ test('lagrer og sender inn endret mottaksdato i PSB-skjemaet', async ({ page }) 
     expect(await submissionResponse.json()).toMatchObject({
         søknadId: SØKNAD_ID,
         mottattDato: `${REDIGERT_DATO_ISO}T10:53:00.000Z`,
+        journalposter: [{ journalpostId: TIDLIGERE_JOURNALPOST_ID }, { journalpostId: JOURNALPOST_ID }],
     });
+    expect((await submissionResponse.json()).journalposter).toHaveLength(2);
+    expect(
+        await page.evaluate(() => (window as PsbTestWindow).__psbDraftVedInnsending?.journalposter),
+    ).toEqual([TIDLIGERE_JOURNALPOST_ID, JOURNALPOST_ID]);
     expect(submitRequests).toEqual([{ norskIdent: SØKER_ID, soeknadId: SØKNAD_ID }]);
 
     await expect(

@@ -10,6 +10,7 @@ const ANNEN_PART_ID = fagsaker[18].relatertPerson!.identitetsnummer;
 const SAK_ID = fagsaker[18].fagsakId;
 const SØKNAD_ID = 'ompma-form-930304';
 const BARN_ID = '18410162721';
+const TIDLIGERE_JOURNALPOST_ID = '930398';
 const SITUASJONSBESKRIVELSE = 'Den andre forelderen er fengslet.';
 const FRA_DATO = '01.01.2020';
 const TIL_DATO = '10.10.2020';
@@ -751,4 +752,126 @@ test('lagrer, validerer, bekrefter og sender OMPMA-søknaden med kvittering', as
     await expect(page.getByRole('button', { name: 'Tilbake til LOS' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Barn', exact: true }).locator('..')).toContainText(BARN_ID);
     await expect(page.getByText(/Den andre forelderen er fengslet/)).toBeVisible();
+});
+
+// Egen reise fordi opprettelsen i hovedreisen alltid returnerer en ny søknad med kun gjeldende journalpost.
+test('beholder tidligere journalpost når en påbegynt OMPMA-søknad gjenopptas', async ({ page }) => {
+    const requests = observeRequests(page);
+    const resumedDraft = { ...createDraft(), journalposter: [TIDLIGERE_JOURNALPOST_ID] };
+    const forventedeJournalposter = [TIDLIGERE_JOURNALPOST_ID, JOURNALPOST_ID];
+
+    await page.addInitScript(
+        ({ applicationPath, updatePath, validationPath, submitPath, application }) => {
+            Object.defineProperty(window, 'msw', {
+                configurable: true,
+                set(msw: NonNullable<Window['msw']>) {
+                    Object.defineProperty(window, 'msw', { configurable: true, value: msw, writable: true });
+
+                    let savedApplication = application;
+                    const k9Response = (draft: typeof application) => ({
+                        søknadId: draft.soeknadId,
+                        versjon: '1.0.0',
+                        mottattDato: `${draft.mottattDato}T10:53:00.000Z`,
+                        søker: { norskIdentitetsnummer: draft.soekerId },
+                        ytelse: {
+                            type: 'OMP_UTV_MA',
+                            barn: draft.barn.map((child) => ({
+                                norskIdentitetsnummer: child.norskIdent,
+                                fødselsdato: child.foedselsdato ?? '',
+                            })),
+                            annenForelder: {
+                                norskIdentitetsnummer: draft.annenForelder.norskIdent,
+                                situasjon: draft.annenForelder.situasjonType,
+                                situasjonBeskrivelse: draft.annenForelder.situasjonBeskrivelse,
+                                periode: `${draft.annenForelder.periode?.fom}/${draft.annenForelder.periode?.tom}`,
+                                begrunnelse: null,
+                            },
+                        },
+                        språk: 'nb',
+                        journalposter: draft.journalposter.map((id) => ({
+                            inneholderInformasjonSomIkkeKanPunsjes: draft.harInfoSomIkkeKanPunsjes,
+                            inneholderMedisinskeOpplysninger: draft.harMedisinskeOpplysninger,
+                            journalpostId: id,
+                        })),
+                        begrunnelseForInnsending: { tekst: null },
+                        kildesystem: null,
+                    });
+
+                    msw.worker.use(
+                        msw.http.get(applicationPath, () => msw.HttpResponse.json(savedApplication, { status: 200 })),
+                        msw.http.put(updatePath, async ({ request }) => {
+                            savedApplication = (await request.json()) as typeof application;
+                            return msw.HttpResponse.json(savedApplication, { status: 200 });
+                        }),
+                        msw.http.post(validationPath, async ({ request }) =>
+                            msw.HttpResponse.json(k9Response((await request.json()) as typeof application), {
+                                status: 202,
+                            }),
+                        ),
+                        msw.http.post(submitPath, () => {
+                            (window as Window & { __ompmaDraftVedInnsending?: unknown }).__ompmaDraftVedInnsending =
+                                savedApplication;
+                            return msw.HttpResponse.json(k9Response(savedApplication), { status: 202 });
+                        }),
+                    );
+                },
+            });
+        },
+        {
+            applicationPath: APPLICATION_PATH,
+            updatePath: ApiPath.OMP_MA_SOKNAD_UPDATE,
+            validationPath: ApiPath.OMP_MA_SOKNAD_VALIDER,
+            submitPath: ApiPath.OMP_MA_SOKNAD_SUBMIT,
+            application: resumedDraft,
+        },
+    );
+
+    const formResponsePromise = page.waitForResponse((response) => isApiResponse(response, 'GET', APPLICATION_PATH));
+    await page.goto(`${ROOT_PATH}/skjema/${SØKNAD_ID}/`);
+    const formResponse = await formResponsePromise;
+    expect(formResponse.status()).toBe(200);
+    expect(formResponse.fromServiceWorker()).toBe(true);
+    const startingDraft = await formResponse.json();
+    expect(startingDraft).toEqual(resumedDraft);
+    expect(startingDraft.journalposter).not.toContain(JOURNALPOST_ID);
+    await expect(page.getByLabel('Hva er situasjonen til den andre forelderen?')).toBeVisible();
+
+    const saveResponse = await fillForm(page);
+    expect(saveResponse.request().postDataJSON()).toMatchObject({
+        soeknadId: SØKNAD_ID,
+        soekerId: SØKER_ID,
+        annenForelder: { norskIdent: ANNEN_PART_ID, situasjonType: 'FENGSEL' },
+    });
+    expect(saveResponse.request().postDataJSON().journalposter).toEqual(forventedeJournalposter);
+
+    const validationResponsePromise = page.waitForResponse((response) =>
+        isApiResponse(response, 'POST', ApiPath.OMP_MA_SOKNAD_VALIDER),
+    );
+    await page.getByRole('button', { name: 'Send inn', exact: true }).click();
+    const validationResponse = await validationResponsePromise;
+    expect(validationResponse.status()).toBe(202);
+    // Journalposter i valideringsforespørselen sjekkes ikke her: den bygges fra Formik-verdiene, som ikke får gjeldende journalpost.
+
+    await page.getByRole('dialog', { name: 'validertSoknadModal' }).getByRole('button', { name: 'Videre', exact: true }).click();
+    const submitResponsePromise = page.waitForResponse((response) =>
+        isApiResponse(response, 'POST', ApiPath.OMP_MA_SOKNAD_SUBMIT),
+    );
+    await page
+        .getByRole('dialog', { name: 'erdusikkermodal' })
+        .getByRole('button', { name: 'Send inn', exact: true })
+        .click();
+    const submitResponse = await submitResponsePromise;
+    expect(submitResponse.status()).toBe(202);
+    expect(submitResponse.request().postDataJSON()).toEqual({ norskIdent: SØKER_ID, soeknadId: SØKNAD_ID });
+    const receipt = await submitResponse.json();
+    expect(receipt.journalposter.map(({ journalpostId }: { journalpostId: string }) => journalpostId)).toEqual(
+        forventedeJournalposter,
+    );
+    expect(
+        await page.evaluate(
+            () => (window as Window & { __ompmaDraftVedInnsending?: { journalposter: string[] } }).__ompmaDraftVedInnsending?.journalposter,
+        ),
+    ).toEqual(forventedeJournalposter);
+    expect(requests.filter(({ method, path }) => method === 'POST' && path === ApiPath.OMP_MA_SOKNAD_CREATE)).toEqual([]);
+    expect(requests.filter(({ method, path }) => method === 'POST' && path === ApiPath.OMP_MA_SOKNAD_SUBMIT)).toHaveLength(1);
 });
