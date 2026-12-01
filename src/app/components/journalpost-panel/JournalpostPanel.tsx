@@ -25,9 +25,9 @@ interface Props {
     journalposter?: string[];
 }
 
-// Modia ignorerer fnr i URL-en (navikt/modiapersonoversikt#3756). Vi henter derfor en kortlivet kode fra
-// modiacontextholder og åpner Modia med ?sokFnrCode=. Feiler det, eller er MODIA_SOK_FNR_CODE_ENABLED av, vises en
-// advarsel med lenke uten fnr.
+// Vi vil ikke ha fnr i URL-en, så vi henter en kortlivet kode fra modiacontextholder og åpner Modia med ?sokFnrCode=.
+// Feiler det, eller er MODIA_SOK_FNR_CODE_ENABLED av, vises en advarsel, siden lenken uten kode åpner personen som
+// allerede er aktiv i Modia.
 const ModiaLenke = ({ modiaBaseUrl, ident }: { modiaBaseUrl: string; ident: string }) => {
     const intl = useIntl();
     const brukModiaKode = getEnvironmentVariable('MODIA_SOK_FNR_CODE_ENABLED') === 'true';
