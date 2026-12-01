@@ -45,9 +45,7 @@ spec:
       rules:
       {{#each outboundRules}}
        - application: {{application}}
-         {{#if namespace}}
-         namespace: {{namespace}}
-         {{/if}}
+         {{#if namespace}}namespace: {{namespace}}{{/if}}
       {{/each}}
       {{/if}}
       external:
