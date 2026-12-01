@@ -6,6 +6,7 @@ const JOURNALPOST_ID = '200';
 const APPLICATION_ID = '9356c863-ab88-41eb-89ec-3ca8cd555537';
 const APPLICANT_ID = '17420373147';
 const CHILD_ID = '24420167209';
+const TIDLIGERE_JOURNALPOST_ID = '930398';
 const APPLICATION_PATH = ApiPath.OMP_AO_SOKNAD_GET.replace('{id}', APPLICATION_ID);
 const APPLICATION_ROUTE = `/journalpost/${JOURNALPOST_ID}/omsorgspenger-alene-om-omsorgen/skjema/${APPLICATION_ID}/`;
 
@@ -28,7 +29,7 @@ type SaveGate = {
     releaseUpdate?: () => void;
 };
 
-type OmpaoTestWindow = Window & { __ompaoSaveGate?: SaveGate };
+type OmpaoTestWindow = Window & { __ompaoSaveGate?: SaveGate; __ompaoDraftVedInnsending?: OMPAOFormDto };
 
 const INITIAL_APPLICATION: OMPAOFormDto = {
     soeknadId: APPLICATION_ID,
@@ -49,13 +50,13 @@ const isResponse = (response: Response, method: string, path: string) =>
 const isRequest = (request: Request, method: string, path: string) =>
     request.method() === method && new URL(request.url()).pathname === path;
 
-const expectFormPayload = (payload: unknown, editedDate: string) => {
+const expectFormPayload = (payload: unknown, editedDate: string, journalposter = [JOURNALPOST_ID]) => {
     expect(payload).toMatchObject({
         soeknadId: APPLICATION_ID,
         soekerId: APPLICANT_ID,
         mottattDato: '2020-10-12',
         klokkeslett: '12:53',
-        journalposter: [JOURNALPOST_ID],
+        journalposter,
         barn: { norskIdent: CHILD_ID },
         periode: { fom: editedDate },
         metadata: { signatur: 'ikkeRelevant' },
@@ -65,7 +66,7 @@ const expectFormPayload = (payload: unknown, editedDate: string) => {
     expect(payload).not.toHaveProperty('norskIdent');
 };
 
-const expectReceipt = (receipt: unknown, editedDate: string) => {
+const expectReceipt = (receipt: unknown, editedDate: string, journalposter = [JOURNALPOST_ID]) => {
     expect(receipt).toMatchObject({
         søknadId: APPLICATION_ID,
         mottattDato: '2020-10-12T10:53:00.000Z',
@@ -75,14 +76,13 @@ const expectReceipt = (receipt: unknown, editedDate: string) => {
             barn: { norskIdentitetsnummer: CHILD_ID },
             periode: `${editedDate}/..`,
         },
-        journalposter: [
-            {
-                journalpostId: JOURNALPOST_ID,
-                inneholderInformasjonSomIkkeKanPunsjes: false,
-                inneholderMedisinskeOpplysninger: false,
-            },
-        ],
+        journalposter: journalposter.map((journalpostId) => ({
+            journalpostId,
+            inneholderInformasjonSomIkkeKanPunsjes: false,
+            inneholderMedisinskeOpplysninger: false,
+        })),
     });
+    expect((receipt as { journalposter: unknown[] }).journalposter).toHaveLength(journalposter.length);
 };
 
 const validDate = () => {
@@ -93,7 +93,7 @@ const validDate = () => {
     };
 };
 
-async function openApplication(page: Page) {
+async function openApplication(page: Page, application: OMPAOFormDto = INITIAL_APPLICATION) {
     const responsePromise = page.waitForResponse((response) =>
         isResponse(response, 'GET', APPLICATION_PATH),
     );
@@ -107,7 +107,7 @@ async function openApplication(page: Page) {
         soekerId: APPLICANT_ID,
         mottattDato: '2020-10-12',
         klokkeslett: '12:53',
-        journalposter: [JOURNALPOST_ID],
+        journalposter: application.journalposter,
         barn: { norskIdent: CHILD_ID },
         periode: { fom: null },
         metadata: { signatur: '' },
@@ -116,7 +116,27 @@ async function openApplication(page: Page) {
     });
 }
 
-async function installMutationHandlers(page: Page, validationError = false) {
+// Installeres før navigasjon slik at den første GET-en returnerer en søknad som bare har en tidligere journalpost.
+async function installResumedGetHandler(page: Page, application: OMPAOFormDto) {
+    await page.addInitScript(
+        ({ applicationPath, resumedApplication }) => {
+            Object.defineProperty(window, 'msw', {
+                configurable: true,
+                set(msw: NonNullable<Window['msw']>) {
+                    Object.defineProperty(window, 'msw', { configurable: true, value: msw, writable: true });
+                    msw.worker.use(msw.http.get(applicationPath, () => msw.HttpResponse.json(resumedApplication)));
+                },
+            });
+        },
+        { applicationPath: APPLICATION_PATH, resumedApplication: application },
+    );
+}
+
+async function installMutationHandlers(
+    page: Page,
+    validationError = false,
+    startingApplication: OMPAOFormDto = INITIAL_APPLICATION,
+) {
     await page.evaluate(
         ({
             updatePath,
@@ -188,9 +208,10 @@ async function installMutationHandlers(page: Page, validationError = false) {
                     }
                     return msw.HttpResponse.json(receiptFor(application), { status: 202 });
                 }),
-                msw.http.post(submitPath, () =>
-                    msw.HttpResponse.json(receiptFor(savedApplication), { status: 202 }),
-                ),
+                msw.http.post(submitPath, () => {
+                    (window as OmpaoTestWindow).__ompaoDraftVedInnsending = savedApplication;
+                    return msw.HttpResponse.json(receiptFor(savedApplication), { status: 202 });
+                }),
             );
         },
         {
@@ -198,7 +219,7 @@ async function installMutationHandlers(page: Page, validationError = false) {
             validationPath: ApiPath.OMP_AO_SOKNAD_VALIDER,
             submitPath: ApiPath.OMP_AO_SOKNAD_SUBMIT,
             applicationId: APPLICATION_ID,
-            initialApplication: INITIAL_APPLICATION,
+            initialApplication: startingApplication,
             shouldReturnValidationError: validationError,
         },
     );
@@ -206,6 +227,13 @@ async function installMutationHandlers(page: Page, validationError = false) {
 
 test('sender inn OMPAO-søknaden og viser kvitteringen', async ({ page }) => {
     const date = validDate();
+    // Samme startpunkt som standard-GET (periode.fom er null), men med bare den tidligere journalposten.
+    const resumedApplication = {
+        ...INITIAL_APPLICATION,
+        journalposter: [TIDLIGERE_JOURNALPOST_ID],
+        periode: { fom: null },
+    } as unknown as OMPAOFormDto;
+    const journalposter = [TIDLIGERE_JOURNALPOST_ID, JOURNALPOST_ID];
     const submitBodies: Record<string, unknown>[] = [];
     let confirming = false;
     let eventOrder = 0;
@@ -229,8 +257,9 @@ test('sender inn OMPAO-søknaden og viser kvitteringen', async ({ page }) => {
         }
     });
 
-    await openApplication(page);
-    await installMutationHandlers(page);
+    await installResumedGetHandler(page, resumedApplication);
+    await openApplication(page, resumedApplication);
+    await installMutationHandlers(page, false, resumedApplication);
 
     const dateInput = page.getByLabel('Søker er alene om omsorgen fra og med');
     const editedSavePromise = page.waitForResponse(
@@ -245,7 +274,7 @@ test('sender inn OMPAO-søknaden og viser kvitteringen', async ({ page }) => {
     const editedSave = await editedSavePromise;
     expect(editedSave.status()).toBe(200);
     expect(editedSave.fromServiceWorker()).toBe(true);
-    expectFormPayload(editedSave.request().postDataJSON(), date.iso);
+    expectFormPayload(editedSave.request().postDataJSON(), date.iso, journalposter);
     expect(await editedSave.json()).toMatchObject({ periode: { fom: date.iso } });
 
     const previewValidationPromise = page.waitForResponse((response) =>
@@ -255,8 +284,8 @@ test('sender inn OMPAO-søknaden og viser kvitteringen', async ({ page }) => {
     const previewValidation = await previewValidationPromise;
     expect(previewValidation.status()).toBe(202);
     expect(previewValidation.fromServiceWorker()).toBe(true);
-    expectFormPayload(previewValidation.request().postDataJSON(), date.iso);
-    expectReceipt(await previewValidation.json(), date.iso);
+    expectFormPayload(previewValidation.request().postDataJSON(), date.iso, journalposter);
+    expectReceipt(await previewValidation.json(), date.iso, journalposter);
 
     const preview = page.getByTestId('validertOMPAOSoknadModal');
     await expect(preview).toBeVisible();
@@ -295,10 +324,10 @@ test('sender inn OMPAO-søknaden og viser kvitteringen', async ({ page }) => {
 
     const finalValidation = await finalValidationPromise;
     expect(finalValidation.status()).toBe(202);
-    expectFormPayload(finalValidation.request().postDataJSON(), date.iso);
+    expectFormPayload(finalValidation.request().postDataJSON(), date.iso, journalposter);
     await expect(page.getByTestId('validertOMPAOSoknadModal')).toHaveCount(0);
     const finalSaveRequest = await finalSaveRequestPromise;
-    expectFormPayload(finalSaveRequest.postDataJSON(), date.iso);
+    expectFormPayload(finalSaveRequest.postDataJSON(), date.iso, journalposter);
 
     await page.waitForFunction(() => (window as OmpaoTestWindow).__ompaoSaveGate?.updateStarted);
     expect(submitBodies).toHaveLength(0);
@@ -312,7 +341,7 @@ test('sender inn OMPAO-søknaden og viser kvitteringen', async ({ page }) => {
     const finalSave = await finalSaveResponsePromise;
     expect(finalSave.status()).toBe(200);
     expect(finalSave.fromServiceWorker()).toBe(true);
-    expectFormPayload(finalSave.request().postDataJSON(), date.iso);
+    expectFormPayload(finalSave.request().postDataJSON(), date.iso, journalposter);
     const submission = await submitResponsePromise;
     expect(submission.status()).toBe(202);
     expect(submission.fromServiceWorker()).toBe(true);
@@ -323,7 +352,10 @@ test('sender inn OMPAO-søknaden og viser kvitteringen', async ({ page }) => {
     expect(await submission.request().allHeaders()).toMatchObject({
         'x-nav-norskident': APPLICANT_ID,
     });
-    expectReceipt(await submission.json(), date.iso);
+    expectReceipt(await submission.json(), date.iso, journalposter);
+    expect(
+        await page.evaluate(() => (window as OmpaoTestWindow).__ompaoDraftVedInnsending?.journalposter),
+    ).toEqual(journalposter);
     expect(submitBodies).toEqual([{ norskIdent: APPLICANT_ID, soeknadId: APPLICATION_ID }]);
     expect(finalSaveResponseOrder).toBeGreaterThan(0);
     expect(submitRequestOrder).toBeGreaterThan(finalSaveResponseOrder);
