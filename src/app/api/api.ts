@@ -188,13 +188,14 @@ export const getPersonInfo = (norskIdent: string, callback: (response: Response,
 const MODIA_FNR_CODE_TIMEOUT_MS = 10000;
 
 // Bruker fetch direkte slik at feil gir advarselsdialogen i stedet for innloggingsvindu og nytt forsøk
-export const genererModiaFnrCode = async (fnr: string): Promise<string> => {
+export const genererModiaFnrCode = async (fnr: string, signal?: AbortSignal): Promise<string> => {
+    const timeout = AbortSignal.timeout(MODIA_FNR_CODE_TIMEOUT_MS);
     const response = await fetch(ApiPath.MODIA_FNR_CODE_GENERATE, {
         method: 'post',
         credentials: 'include',
         body: JSON.stringify({ fnr }),
         headers: { 'Content-Type': 'application/json' },
-        signal: AbortSignal.timeout(MODIA_FNR_CODE_TIMEOUT_MS),
+        signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
     });
     if (!response.ok) {
         logApiError(response, 'POST');

@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 
 import { FormattedMessage, useIntl } from 'react-intl';
 import { useSelector } from 'react-redux';
@@ -25,22 +25,32 @@ const ModiaLenke = ({ modiaBaseUrl, ident }: { modiaBaseUrl: string; ident: stri
     const intl = useIntl();
     const [visAdvarsel, setVisAdvarsel] = useState(false);
     const [laster, setLaster] = useState(false);
-    const lasterRef = useRef(false);
+    const forespørselRef = useRef<AbortController | null>(null);
+
+    // Et svar som kommer etter at panelet er fjernet, skal ikke åpne Modia
+    useEffect(() => () => forespørselRef.current?.abort(), []);
 
     const åpneModia = async () => {
-        if (lasterRef.current) {
+        if (forespørselRef.current) {
             return;
         }
-        lasterRef.current = true;
+        const forespørsel = new AbortController();
+        forespørselRef.current = forespørsel;
         setLaster(true);
         try {
-            const fnrCode = await genererModiaFnrCode(ident);
-            navigateTo(getModiaUrlWithFnrCode(modiaBaseUrl, fnrCode));
+            const fnrCode = await genererModiaFnrCode(ident, forespørsel.signal);
+            if (!forespørsel.signal.aborted) {
+                navigateTo(getModiaUrlWithFnrCode(modiaBaseUrl, fnrCode));
+            }
         } catch {
-            setVisAdvarsel(true);
+            if (!forespørsel.signal.aborted) {
+                setVisAdvarsel(true);
+            }
         } finally {
-            lasterRef.current = false;
-            setLaster(false);
+            forespørselRef.current = null;
+            if (!forespørsel.signal.aborted) {
+                setLaster(false);
+            }
         }
     };
 
@@ -126,7 +136,8 @@ export const JournalpostPanel: React.FC<Props> = ({ journalposter }: Props) => {
 
                 {ident && modiaBaseUrl && (
                     <div className="flex-auto">
-                        <ModiaLenke modiaBaseUrl={modiaBaseUrl} ident={ident} />
+                        {/* Ny instans per søker, så et ventende svar og en åpen advarsel for forrige søker forkastes */}
+                        <ModiaLenke key={ident} modiaBaseUrl={modiaBaseUrl} ident={ident} />
                     </div>
                 )}
             </HStack>

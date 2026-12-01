@@ -1,6 +1,6 @@
 import React from 'react';
 
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Provider } from 'react-redux';
 import { legacy_createStore as createStore } from 'redux';
@@ -19,18 +19,43 @@ const fnr = '12345678910';
 const fnrCode = '3f2b8c1e-7d4a-4f6b-9c2d-1a2b3c4d5e6f';
 const modiaBaseUrl = 'https://modiapersonoversikt.intern.dev.nav.no/';
 
-const renderPanel = () => {
-    const store = createStore(() => ({
-        felles: { journalpost: { journalpostId: '123', norskIdent: fnr } },
-        fordelingState: {},
-        identState: { søkerId: fnr },
-    }));
+const nySøker = '10987654321';
 
-    renderWithIntl(
+const lagState = (søkerId: string) => ({
+    felles: { journalpost: { journalpostId: '123', norskIdent: fnr } },
+    fordelingState: {},
+    identState: { søkerId },
+});
+
+const byttSøker = (søkerId: string) => ({ type: 'BYTT_SØKER', søkerId });
+
+const renderPanel = () => {
+    const store = createStore((state = lagState(fnr), action: { type: string; søkerId?: string }) =>
+        action.type === 'BYTT_SØKER' && action.søkerId ? lagState(action.søkerId) : state,
+    );
+
+    const resultat = renderWithIntl(
         <Provider store={store}>
             <JournalpostPanel />
         </Provider>,
     );
+    return { ...resultat, store };
+};
+
+const ventendeSvar = () => {
+    let svar: () => void = () => {};
+    const promise = new Promise((resolve) => {
+        svar = () => resolve({ ok: true, status: 200, json: async () => ({ fnr, code: fnrCode }) });
+    });
+    return { promise, svar };
+};
+
+// Lar fetch, response.json() og resten av åpneModia kjøre ferdig
+const svarOgVent = async (svar: () => void) => {
+    await act(async () => {
+        svar();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+    });
 };
 
 describe('JournalpostPanel', () => {
@@ -86,6 +111,48 @@ describe('JournalpostPanel', () => {
         svar({ ok: true, status: 200, json: async () => ({ fnr, code: fnrCode }) });
         await waitFor(() => expect(navigateTo).toHaveBeenCalledTimes(1));
         await waitFor(() => expect(lenke).not.toHaveAttribute('aria-disabled'));
+    });
+
+    it('åpner ikke Modia for forrige søker hvis søker byttes mens kallet pågår', async () => {
+        const { promise, svar } = ventendeSvar();
+        fetchMock.mockReturnValueOnce(promise);
+        const user = userEvent.setup();
+        const { store } = renderPanel();
+
+        await user.click(screen.getByRole('button', { name: /Se dialog i Modia/ }));
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+
+        act(() => {
+            store.dispatch(byttSøker(nySøker));
+        });
+        expect(fetchMock.mock.calls[0][1].signal.aborted).toBe(true);
+        await svarOgVent(svar);
+
+        expect(navigateTo).not.toHaveBeenCalled();
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+        const lenke = screen.getByRole('button', { name: /Se dialog i Modia/ });
+        expect(lenke).not.toHaveAttribute('aria-disabled');
+
+        fetchMock.mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ fnr: nySøker, code: fnrCode }) });
+        await user.click(lenke);
+        await waitFor(() => expect(navigateTo).toHaveBeenCalledTimes(1));
+        expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({ fnr: nySøker });
+    });
+
+    it('åpner ikke Modia hvis panelet fjernes mens kallet pågår', async () => {
+        const { promise, svar } = ventendeSvar();
+        fetchMock.mockReturnValueOnce(promise);
+        const user = userEvent.setup();
+        const { unmount } = renderPanel();
+
+        await user.click(screen.getByRole('button', { name: /Se dialog i Modia/ }));
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+
+        unmount();
+        expect(fetchMock.mock.calls[0][1].signal.aborted).toBe(true);
+        await svarOgVent(svar);
+
+        expect(navigateTo).not.toHaveBeenCalled();
     });
 
     it.each([
