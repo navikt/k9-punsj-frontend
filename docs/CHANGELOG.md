@@ -2,6 +2,12 @@
 
 Kort logg over merkbare repo-endringer og oppsettendringer.
 
+### Ukentlig pakkevedlikehold (2026-12-02)
+
+- Oppdaterte kvalifiserte patch- og minorversjoner i root og `server`, inkludert samordnede Aksel- og Storybook-pakker, og regenererte MSW-workeren.
+- Fjernet fem audit-funn med oppdateringer i `glob`, `minimatch` og `ws`. `tar`-funn gjenstår på grunn av nedkjølingstid eller krav om en ny majorversjon. Resterende `glob`- og `minimatch`-funn går både via Storybook sin låste docgen-avhengighet og `make-fetch-happen` → `cacache`; Faro ble utsatt fordi `@nais/apm` låser versjon 2.12.1.
+- Utsatte `cross-spawn@7.1.0` fordi den sju dager lange nedkjølingstiden ikke var over. Den kritiske sårbarheten gjelder kjøring av batchfiler på Windows. Vi bruker macOS til lokal utvikling og Linux i CI og produksjon.
+
 ### Rettet outbound-regler uten namespace i dev (2026-12-01)
 
 - Deploy til dev-gcp feilet fordi Nais-templatingen (raymond) ga feil innrykk når en outbound-regel manglet `namespace`. `{{#if namespace}}` står nå på samme linje som verdien. Prod-manifestet er uendret.
