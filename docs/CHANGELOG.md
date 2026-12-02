@@ -2,6 +2,10 @@
 
 Kort logg over merkbare repo-endringer og oppsettendringer.
 
+### Modia-lenke med kode i prod (2026-12-02)
+
+- Fjernet miljøvariabelen `MODIA_SOK_FNR_CODE_ENABLED`. Punsj henter nå alltid kode fra modiacontextholder, også i prod.
+
 ### Rettet outbound-regler uten namespace i dev (2026-12-01)
 
 - Deploy til dev-gcp feilet fordi Nais-templatingen (raymond) ga feil innrykk når en outbound-regel manglet `namespace`. `{{#if namespace}}` står nå på samme linje som verdien. Prod-manifestet er uendret.
