@@ -7,6 +7,7 @@ Kort logg over merkbare repo-endringer og oppsettendringer.
 - Oppdaterte jest-dom til 8.0.0, jsdom til 31.0.1 og Stylelint til 18.1.0 med standard config 41.1.0. Stylelint ser fortsatt etter ugyldige preludes, men hopper over Tailwind `@apply`.
 - Oppdaterte Vitest fra 5.1.1 til 5.1.2.
 - Oppdaterte transitive node-gyp til 13.1.0, som fjerner glob-stien via make-fetch-happen og cacache. Storybook 10.6.9 sin docgen-sti og audit-funn for tar 7.x gjenstår.
+- Fjernet sju versjonsoverstyringer i Yarn. `cosmiconfig` bruker nå `js-yaml@5.5.0`, som er innenfor det deklarerte versjonsintervallet.
 
 ### Ukentlig pakkevedlikehold (2026-12-02)
 
