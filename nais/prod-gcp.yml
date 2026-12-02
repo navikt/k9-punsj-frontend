@@ -1,5 +1,8 @@
 ingresses:
     - https://k9-punsj-frontend.intern.nav.no
+outboundRules:
+    - application: modiacontextholder
+      namespace: personoversikt
 outboundExternalHosts:
     - k9-punsj.prod-fss-pub.nais.io
     - k9-formidling.prod-fss-pub.nais.io
@@ -16,6 +19,9 @@ proxyRedirects:
     - path: '/api/k9-formidling'
       scope: 'api://prod-fss.k9saksbehandling.k9-formidling/.default'
       url: 'https://k9-formidling.prod-fss-pub.nais.io'
+    - path: '/api/modiacontextholder'
+      scope: 'api://prod-gcp.personoversikt.modiacontextholder/.default'
+      url: 'http://modiacontextholder.personoversikt'
 env:
     APP_K9SAK_FAGSAK_FRONTEND_URL: https://k9.intern.nav.no/k9/web/fagsak/
     K9_LOS_URL: https://k9-los-web.intern.nav.no/
@@ -27,3 +33,4 @@ env:
     SEND_BREV_OG_LUKK_OPPGAVE_FEATURE_TOGGLE: 'true'
     OLP_ENABLED: 'true'
     PSB_TILLAT_BARN_MED_FAGSAK_VIDERE: 'false'
+    MODIA_SOK_FNR_CODE_ENABLED: 'false'
