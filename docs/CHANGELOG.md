@@ -2,6 +2,29 @@
 
 Kort logg over merkbare repo-endringer og oppsettendringer.
 
+### Oppdatert test- og CSS-lintverktøy (2026-12-02)
+
+- Oppdaterte jest-dom til 8.0.0, jsdom til 31.0.1 og Stylelint til 18.1.0 med standard config 41.1.0. Stylelint ser fortsatt etter ugyldige preludes, men hopper over Tailwind `@apply`.
+- Oppdaterte Vitest fra 5.1.1 til 5.1.2.
+- Oppdaterte transitive node-gyp til 13.1.0, som fjerner glob-stien via make-fetch-happen og cacache. Storybook 10.6.9 sin docgen-sti og audit-funn for tar 7.x gjenstår.
+- Fjernet sju versjonsoverstyringer i Yarn. `cosmiconfig` bruker nå `js-yaml@5.5.0`, som er innenfor det deklarerte versjonsintervallet.
+
+### Ukentlig pakkevedlikehold (2026-12-02)
+
+- Oppdaterte kvalifiserte patch- og minorversjoner i root og `server`, inkludert samordnede Aksel- og Storybook-pakker, og regenererte MSW-workeren.
+- Fjernet fem audit-funn med oppdateringer i `glob`, `minimatch` og `ws`. `tar`-funn gjenstår på grunn av nedkjølingstid eller krav om en ny majorversjon. Resterende `glob`- og `minimatch`-funn går både via Storybook sin låste docgen-avhengighet og `make-fetch-happen` → `cacache`; Faro ble utsatt fordi `@nais/apm` låser versjon 2.12.1.
+- Utsatte `cross-spawn@7.1.0` fordi den sju dager lange nedkjølingstiden ikke var over. Den kritiske sårbarheten gjelder kjøring av batchfiler på Windows. Vi bruker macOS til lokal utvikling og Linux i CI og produksjon.
+
+### Rettet outbound-regler uten namespace i dev (2026-12-01)
+
+- Deploy til dev-gcp feilet fordi Nais-templatingen (raymond) ga feil innrykk når en outbound-regel manglet `namespace`. `{{#if namespace}}` står nå på samme linje som verdien. Prod-manifestet er uendret.
+
+### Modia med engangskode fra modiacontextholder (2026-11-30)
+
+- La til proxy-rute `/api/modiacontextholder` med OBO-token, outbound-regel til `modiacontextholder` i `personoversikt` og `proxyRedirects` i dev og prod. Proxyen slipper bare gjennom `POST /fnr-code/generate`.
+- Outbound-regler i Nais-malen støtter nå valgfritt `namespace`.
+- Ny miljøvariabel `MODIA_SOK_FNR_CODE_ENABLED`: `'true'` i dev-gcp og lokalt, `'false'` i prod-gcp.
+
 ### Verifiserte PSB-autosave etter omlasting (2026-11-24)
 
 - B53 verifiserer at PSB-formen etter en reell omlasting henter og viser DTO-en fra vellykket PUT. Testen isolerer MSW-snapshot i sidens `sessionStorage` og kontrollerer at lagringen ikke validerer eller sender søknaden. Dette beviser ikke backend-persistens eller rekkefølgen backend skriver endringer.

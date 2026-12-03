@@ -8,6 +8,17 @@ import log from './log.js';
 const xTimestamp = 'x-Timestamp';
 const stripTrailingSlash = (str) => (str.endsWith('/') ? str.slice(0, -1) : str);
 
+const MODIACONTEXTHOLDER_PATH = '/api/modiacontextholder';
+const MODIACONTEXTHOLDER_FNR_CODE_GENERATE_PATH = `${MODIACONTEXTHOLDER_PATH}/fnr-code/generate`;
+
+// OBO-tokenet mot modiacontextholder skal bare kunne brukes til å lage engangskode for oppslag i Modia
+const kunFnrCodeGenerate = (req, res, next) => {
+    if (req.method === 'POST' && url.parse(req.originalUrl).pathname === MODIACONTEXTHOLDER_FNR_CODE_GENERATE_PATH) {
+        return next();
+    }
+    return res.status(404).send();
+};
+
 const proxyOptions = (api) => ({
     timeout: 60000,
     proxyReqOptDecorator: async (options, req) => {
@@ -49,6 +60,7 @@ const proxyOptions = (api) => ({
         // Remove /k9-punsj from the path
         pathFromRequest = pathFromRequest.replace('/api/k9-punsj', '/api');
         pathFromRequest = pathFromRequest.replace('/api/k9-formidling', '/k9/formidling/api');
+        pathFromRequest = pathFromRequest.replace(MODIACONTEXTHOLDER_PATH, '');
         const queryString = urlFromRequest.query;
         const newPath = (pathFromApi || '') + (pathFromRequest || '') + (queryString ? `?${queryString}` : '');
 
@@ -98,7 +110,8 @@ const timedOut = function (req, res, next) {
 
 const setup = (router) => {
     config.reverseProxyConfig.apis.forEach((api) => {
-        router.use(`${api.path}/*splat`, timedOut, proxy(api.url, proxyOptions(api)));
+        const tilgangskontroll = api.path === MODIACONTEXTHOLDER_PATH ? [kunFnrCodeGenerate] : [];
+        router.use(`${api.path}/*splat`, timedOut, ...tilgangskontroll, proxy(api.url, proxyOptions(api)));
         // eslint-disable-next-line no-console
         console.log(`Proxy set up: ${api.path}/*splat -> ${api.url}`);
     });
