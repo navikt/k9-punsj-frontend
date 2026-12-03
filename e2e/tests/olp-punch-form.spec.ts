@@ -258,16 +258,23 @@ const installScenarioHandlers = async (page: Page, scenario: Scenario) => {
                         body.journalpostId !== journalpostId ||
                         !('norskIdent' in body) ||
                         body.norskIdent !== applicantId ||
-                        !('pleietrengendeId' in body) ||
-                        body.pleietrengendeId !== childId ||
+                        !('pleietrengendeIdent' in body) ||
+                        typeof body.pleietrengendeIdent !== 'string' ||
+                        body.pleietrengendeIdent !== childId ||
                         !('k9saksnummer' in body) ||
                         body.k9saksnummer !== caseId
                     ) {
                         return msw.HttpResponse.json({ feil: 'Ugyldig OLP-opprettingspayload' }, { status: 400 });
                     }
                     applicationEntityCaseNumber = caseId;
-                    savedApplication = initialApplication;
-                    return msw.HttpResponse.json(initialApplication, { status: 201 });
+                    savedApplication = {
+                        ...initialApplication,
+                        barn: {
+                            norskIdent: body.pleietrengendeIdent,
+                            foedselsdato: initialApplication.barn?.foedselsdato ?? null,
+                        },
+                    };
+                    return msw.HttpResponse.json(savedApplication, { status: 201 });
                 }),
                 msw.http.get(`${paths.form}:id`, ({ params }) => {
                     if (
@@ -457,6 +464,11 @@ const openDraftThroughUI = async (page: Page, scenario: Scenario) => {
     const formResponsePromise = page.waitForResponse((response) =>
         isApiResponse(response, 'GET', applicationPath(scenario.initialApplication.soeknadId)),
     );
+    const initialSaveRequestPromise = page.waitForRequest(
+        (request) =>
+            request.method() === 'PUT' &&
+            new URL(request.url()).pathname === ApiPath.OLP_SOKNAD_UPDATE,
+    );
     const periodsResponsePromise = page.waitForResponse((response) =>
         isApiResponse(response, 'POST', ApiPath.SAKER_PERIODER),
     );
@@ -473,13 +485,21 @@ const openDraftThroughUI = async (page: Page, scenario: Scenario) => {
     expect(createResponse.request().postDataJSON()).toEqual({
         journalpostId: JOURNALPOST_ID,
         norskIdent: SØKER_ID,
-        pleietrengendeId: BARN_ID,
+        pleietrengendeIdent: BARN_ID,
         k9saksnummer: SAK_ID,
     });
-    expect(await createResponse.json()).toEqual(scenario.initialApplication);
+    const createdApplication = {
+        ...scenario.initialApplication,
+        barn: { ...scenario.initialApplication.barn, norskIdent: BARN_ID },
+    };
+    expect(await createResponse.json()).toEqual(createdApplication);
     const formResponse = await expectResponse(formResponsePromise, 200);
     expect(formResponse.request().headers()['x-nav-norskident']).toBe(SØKER_ID);
-    expect(await formResponse.json()).toEqual(scenario.initialApplication);
+    expect(await formResponse.json()).toEqual(createdApplication);
+    expect((await initialSaveRequestPromise).postDataJSON()).toMatchObject({
+        soeknadId: scenario.initialApplication.soeknadId,
+        barn: { norskIdent: BARN_ID },
+    });
     await expect(page).toHaveURL(
         (url) => url.pathname === `${ROOT_PATH}/skjema/${scenario.initialApplication.soeknadId}/`,
     );
@@ -595,7 +615,6 @@ test('lagrer, validerer og sender OLP-søknaden etter bekreftelse', async ({ pag
     const requests = await openDraftThroughUI(page, { initialApplication, rejectValidation: false });
 
     const savedDraft = await fillForm(page, SUCCESS_SØKNAD_ID);
-    expect(initialApplication.barn).toEqual({ norskIdent: null, foedselsdato: null });
     expect(savedDraft.barn).toEqual({ norskIdent: BARN_ID, foedselsdato: '' });
     expect(await readStoredDraft(page, SUCCESS_SØKNAD_ID)).toEqual(expectedStoredDto(savedDraft));
     expect(
