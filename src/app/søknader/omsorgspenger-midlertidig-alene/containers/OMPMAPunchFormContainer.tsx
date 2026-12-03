@@ -92,9 +92,13 @@ const OMPMAPunchFormContainer = (props: Props) => {
     }, [soknad?.soekerId]);
 
     const handleSubmit = async (soknadFormik: IOMPMASoknad) => {
+        const journalposter = Array.from(soknadFormik.journalposter);
+        if (!journalposter.includes(props.journalpostid)) {
+            journalposter.push(props.journalpostid);
+        }
         const soknadUt: IOMPMASoknadUt = {
             ...soknadFormik,
-            journalposter: Array.from(soknadFormik.journalposter),
+            journalposter,
         };
         dispatch(validerOMPMASoknad(soknadUt, false));
     };

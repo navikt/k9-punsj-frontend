@@ -71,7 +71,12 @@ Kort logg over merkbare repo-endringer og oppsettendringer.
 #### 2026-11-25 — Verifiserte bevarte journalposter ved gjenopptatte søknader
 
 - Playwright-reisene for PSB, OMPAO og OMPMA starter fra en påbegynt søknad som bare har en tidligere journalpost, og kontrollerer at gjeldende journalpost legges til uten å miste den tidligere i PUT-kroppen, i utkastet ved innsending og i kvitteringen som utledes fra utkastet. Innsendingskroppen er uendret (`norskIdent`, `soeknadId`).
-- OMPMA har en egen gjenopptatt reise, siden opprettelsen i hovedreisen alltid returnerer en ny søknad med bare gjeldende journalpost. Valideringsforespørselen i OMPMA sjekkes ikke for journalposter, fordi den bygges fra Formik-verdiene uten gjeldende journalpost. Dette er en kjent begrensning som ikke er løst.
+- OMPMA har en egen gjenopptatt reise, siden opprettelsen i hovedreisen alltid returnerer en ny søknad med bare gjeldende journalpost.
+
+#### 2026-12-03 — OMPMA-validering bevarer og kompletterer journalposter
+
+- Forhåndsvisningsvalideringen kopierer nå tidligere journalposter fra Formik-verdiene og legger gjeldende journalpost til nøyaktig én gang, uten å mutere Formik-samlingen. PUT, autosave, innsending og submit-kontrakten er uendret.
+- Playwright-reisen for gjenopptatt OMPMA-søknad kontrollerer nå at den faktiske validerings-POST-en beholder den tidligere journalposten og inkluderer gjeldende journalpost én gang sammen med søker- og søknads-ID.
 
 #### 2026-11-25 — Avviste ubehandlede API-kall i Playwright-testmodus
 
