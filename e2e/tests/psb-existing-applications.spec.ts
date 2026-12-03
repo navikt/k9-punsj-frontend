@@ -33,6 +33,7 @@ const observeApplicationRequests = (page: Page) => {
     const formPathPrefix = ApiPath.PSB_SOKNAD_GET.split('{id}')[0];
     const trackedPaths = new Set([
         ApiPath.PSB_SOKNAD_CREATE,
+        ApiPath.PSB_SOKNAD_UPDATE,
         ApiPath.PSB_SOKNAD_VALIDER,
         ApiPath.PSB_SOKNAD_SUBMIT,
     ]);
@@ -131,7 +132,7 @@ const installListAndFormResponses = async (
     page: Page,
     applications: Application[],
     formApplications: Application[],
-    createResponse?: { applicationId: string },
+    createResponse?: { applicationId: string } | { status: 500 },
 ) => {
     await page.evaluate(
         ({
@@ -163,7 +164,9 @@ const installListAndFormResponses = async (
             if (creationResponse) {
                 handlers.push(
                     msw.http.post(createPath, () =>
-                        msw.HttpResponse.json({ soeknadId: creationResponse.applicationId }, { status: 201 }),
+                        'status' in creationResponse
+                            ? msw.HttpResponse.json({}, { status: creationResponse.status })
+                            : msw.HttpResponse.json({ soeknadId: creationResponse.applicationId }, { status: 201 }),
                     ),
                 );
             }
@@ -364,4 +367,41 @@ test('går tilbake fra eksisterende PSB-søknader til journalposten', async ({ p
     expect(requests.filter(({ method, path }) => method === 'GET' && path === applicationPath(existing.soeknadId))).toEqual(
         [],
     );
+});
+
+test('viser feil ved manuell opprettelse av PSB-søknad uten å åpne skjema', async ({ page }) => {
+    const requests = observeApplicationRequests(page);
+    const existing = createApplication('psb-create-error-existing-930301', ANNEN_JOURNALPOST_ID);
+    const applications = [existing];
+    const confirmButton = await reachRegistrationChoice(page);
+    await installListAndFormResponses(page, applications, [], { status: 500 });
+
+    const listResponsePromise = page.waitForResponse((response) =>
+        isApiResponse(response, 'GET', ApiPath.PSB_EKSISTERENDE_SOKNADER_FIND),
+    );
+    await confirmButton.click();
+    await expectListResponse(listResponsePromise, applications);
+    await expect(page.getByRole('table')).toBeVisible();
+    expect(requests).toEqual([]);
+
+    const createResponsePromise = page.waitForResponse((response) =>
+        isApiResponse(response, 'POST', ApiPath.PSB_SOKNAD_CREATE),
+    );
+    await page.getByRole('button', { name: /start ny registrering/i }).click();
+    const response = await createResponsePromise;
+    expect(response.status()).toBe(500);
+    expect(response.fromServiceWorker()).toBe(true);
+    expect(response.request().method()).toBe('POST');
+    expect(new URL(response.url()).pathname).toBe(ApiPath.PSB_SOKNAD_CREATE);
+    const body = {
+        journalpostId: JOURNALPOST_ID,
+        norskIdent: SØKER_ID,
+        pleietrengendeIdent: BARN_ID,
+        k9saksnummer: SAK_ID,
+    };
+    expect(response.request().postDataJSON()).toEqual(body);
+    await expect(page.getByText('Det oppsto en feil under opprettelse av søknad.', { exact: true })).toBeVisible();
+    await expect(page.getByTestId('PSBPunchForm')).toHaveCount(0);
+    await expect(page).not.toHaveURL(/\/skjema\//);
+    expect(requests).toEqual([{ method: 'POST', path: ApiPath.PSB_SOKNAD_CREATE, body }]);
 });

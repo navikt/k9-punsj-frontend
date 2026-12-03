@@ -91,6 +91,11 @@ Kort logg over merkbare repo-endringer og oppsettendringer.
 
 ### Migrering fra Cypress til Playwright og komponenttester
 
+#### 2026-12-03 — Testet feil ved manuell PSB-opprettelse
+
+- En Playwright-reise kontrollerer HTTP 500, feilmelding og at mislykket opprettelse ikke åpner eller lagrer et søknadsskjema.
+- Kjent begrensning: Ved feil i listeoppslaget kan «Start ny registrering» fortsatt være aktiv. Dette er ikke rettet her.
+
 #### 2026-12-03 — Beholdt valgt barn ved OLP-opprettelse
 
 - OLP-oppretting sender nå `pleietrengendeIdent`. Playwright-mockene bygger opprettet utkast fra requesten og kontrollerer at valgt barn finnes i svar, etterfølgende GET og skjemaets første lagring.
