@@ -136,6 +136,7 @@ async function installMutationHandlers(
     page: Page,
     validationError = false,
     startingApplication: OMPAOFormDto = INITIAL_APPLICATION,
+    failFirstSubmit = false,
 ) {
     await page.evaluate(
         ({
@@ -145,11 +146,13 @@ async function installMutationHandlers(
             applicationId,
             initialApplication,
             shouldReturnValidationError,
+            shouldFailFirstSubmit,
         }) => {
             const msw = window.msw;
             if (!msw) throw new Error('MSW-testarbeideren er ikke tilgjengelig.');
 
             let savedApplication = initialApplication;
+            let submitAttempts = 0;
             const gate: SaveGate = { holdNextUpdate: false, updateStarted: false };
             (window as OmpaoTestWindow).__ompaoSaveGate = gate;
 
@@ -210,6 +213,10 @@ async function installMutationHandlers(
                 }),
                 msw.http.post(submitPath, () => {
                     (window as OmpaoTestWindow).__ompaoDraftVedInnsending = savedApplication;
+                    submitAttempts += 1;
+                    if (shouldFailFirstSubmit && submitAttempts === 1) {
+                        return msw.HttpResponse.text('Syntetisk feil ved innsending', { status: 500 });
+                    }
                     return msw.HttpResponse.json(receiptFor(savedApplication), { status: 202 });
                 }),
             );
@@ -221,6 +228,7 @@ async function installMutationHandlers(
             applicationId: APPLICATION_ID,
             initialApplication: startingApplication,
             shouldReturnValidationError: validationError,
+            shouldFailFirstSubmit: failFirstSubmit,
         },
     );
 }
@@ -369,6 +377,185 @@ test('sender inn OMPAO-søknaden og viser kvitteringen', async ({ page }) => {
     await expect(page.getByRole('button', { name: 'Tilbake til LOS' })).toBeVisible();
     await expect(page.getByText(`Alene om omsorgen fra og med: ${date.input}`)).toBeVisible();
     await expect(page.getByText(`Barnets identitetsnummer: ${CHILD_ID}`)).toBeVisible();
+});
+
+test('sender inn OMPAO-søknaden på nytt etter midlertidig sendefeil', async ({ page }) => {
+    const date = validDate();
+    const submitRequests: Request[] = [];
+    const submitRequestOrders: number[] = [];
+    const finalSaveResponseOrders: number[] = [];
+    const finalSaveRequests = new Set<Request>();
+    let eventOrder = 0;
+    let confirming = false;
+
+    page.on('request', (request) => {
+        if (
+            confirming &&
+            isRequest(request, 'PUT', ApiPath.OMP_AO_SOKNAD_UPDATE) &&
+            request.postDataJSON().periode?.fom === date.iso
+        ) {
+            finalSaveRequests.add(request);
+        }
+        if (isRequest(request, 'POST', ApiPath.OMP_AO_SOKNAD_SUBMIT)) {
+            submitRequests.push(request);
+            submitRequestOrders.push(++eventOrder);
+        }
+    });
+    page.on('response', (response) => {
+        if (confirming && finalSaveRequests.has(response.request())) {
+            finalSaveResponseOrders.push(++eventOrder);
+            confirming = false;
+        }
+    });
+
+    await openApplication(page);
+    await installMutationHandlers(page, false, INITIAL_APPLICATION, true);
+
+    const dateInput = page.getByLabel('Søker er alene om omsorgen fra og med');
+    const editedSavePromise = page.waitForResponse(
+        (response) =>
+            isResponse(response, 'PUT', ApiPath.OMP_AO_SOKNAD_UPDATE) &&
+            response.request().postDataJSON().periode?.fom === date.iso,
+    );
+    await page.getByRole('radio', { name: 'Ikke relevant' }).check();
+    await dateInput.fill(date.input);
+    await dateInput.press('Tab');
+    const editedSave = await editedSavePromise;
+    expect(editedSave.status()).toBe(200);
+    expect(editedSave.fromServiceWorker()).toBe(true);
+    expectFormPayload(editedSave.request().postDataJSON(), date.iso);
+
+    const previewValidationPromise = page.waitForResponse((response) =>
+        isResponse(response, 'POST', ApiPath.OMP_AO_SOKNAD_VALIDER),
+    );
+    await page.getByRole('button', { name: 'Send inn', exact: true }).click();
+    const previewValidation = await previewValidationPromise;
+    expect(previewValidation.status()).toBe(202);
+    expect(previewValidation.fromServiceWorker()).toBe(true);
+    expectFormPayload(previewValidation.request().postDataJSON(), date.iso);
+    expectReceipt(await previewValidation.json(), date.iso);
+    const preview = page.getByTestId('validertOMPAOSoknadModal');
+    await expect(preview).toBeVisible();
+    await expect(preview).toContainText(CHILD_ID);
+    await expect(preview).toContainText(date.input);
+    await page.getByRole('button', { name: 'Videre', exact: true }).click();
+
+    const confirmation = page.getByTestId('erdusikkermodal');
+    await expect(confirmation).toBeVisible();
+    expect(submitRequests).toHaveLength(0);
+    const firstSavePromise = page.waitForResponse(
+        (response) =>
+            isResponse(response, 'PUT', ApiPath.OMP_AO_SOKNAD_UPDATE) &&
+            finalSaveRequests.has(response.request()),
+    );
+    const failedSubmitPromise = page.waitForResponse((response) =>
+        isResponse(response, 'POST', ApiPath.OMP_AO_SOKNAD_SUBMIT),
+    );
+    await page.evaluate(() => {
+        const gate = (window as OmpaoTestWindow).__ompaoSaveGate;
+        if (!gate) throw new Error('Lagringsporten er ikke tilgjengelig.');
+        gate.holdNextUpdate = true;
+    });
+    confirming = true;
+    await confirmation.getByRole('button', { name: 'Send inn', exact: true }).click();
+    await page.waitForFunction(() => (window as OmpaoTestWindow).__ompaoSaveGate?.updateStarted);
+    expect(submitRequests).toHaveLength(0);
+    await page.evaluate(() => {
+        const gate = (window as OmpaoTestWindow).__ompaoSaveGate;
+        if (!gate?.releaseUpdate) throw new Error('Den pågående lagringen kan ikke frigis.');
+        gate.releaseUpdate();
+    });
+    const [firstSave, failedSubmit] = await Promise.all([firstSavePromise, failedSubmitPromise]);
+    expect(firstSave.status()).toBe(200);
+    expect(firstSave.fromServiceWorker()).toBe(true);
+    expectFormPayload(firstSave.request().postDataJSON(), date.iso);
+    expect(failedSubmit.status()).toBe(500);
+    expect(failedSubmit.fromServiceWorker()).toBe(true);
+    expect(await failedSubmit.text()).toBe('Syntetisk feil ved innsending');
+    expect(failedSubmit.request().method()).toBe('POST');
+    expect(new URL(failedSubmit.url()).pathname).toBe(ApiPath.OMP_AO_SOKNAD_SUBMIT);
+    expect(failedSubmit.request().postDataJSON()).toEqual({ norskIdent: APPLICANT_ID, soeknadId: APPLICATION_ID });
+    expect(await failedSubmit.request().allHeaders()).toMatchObject({ 'x-nav-norskident': APPLICANT_ID });
+
+    await expect(
+        page.getByText('Det oppsto en feil under innsending av søknad. Prøv igjen senere.', { exact: true }),
+    ).toBeVisible();
+    await expect(confirmation).toHaveCount(0);
+    await expect(preview).toHaveCount(0);
+    await expect(dateInput).toHaveValue(date.input);
+    await expect(page.getByRole('radio', { name: 'Ikke relevant' })).toBeChecked();
+    await expect(page.getByText(APPLICANT_ID, { exact: true })).toBeVisible();
+    await expect(page.getByText(CHILD_ID, { exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Oppsummering' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Tilbake til LOS' })).toHaveCount(0);
+    await expect(page.getByText('Opplysningene er sendt til behandling.', { exact: false })).toHaveCount(0);
+    expect(submitRequests).toHaveLength(1);
+
+    const retryPreviewPromise = page.waitForResponse((response) =>
+        isResponse(response, 'POST', ApiPath.OMP_AO_SOKNAD_VALIDER),
+    );
+    await page.getByRole('button', { name: 'Send inn', exact: true }).click();
+    const retryPreview = await retryPreviewPromise;
+    expect(retryPreview.status()).toBe(202);
+    expect(retryPreview.fromServiceWorker()).toBe(true);
+    expectFormPayload(retryPreview.request().postDataJSON(), date.iso);
+    await expect(preview).toBeVisible();
+    await expect(preview).toContainText(date.input);
+    await page.getByRole('button', { name: 'Videre', exact: true }).click();
+    await expect(confirmation).toBeVisible();
+    expect(submitRequests).toHaveLength(1);
+
+    const retrySavePromise = page.waitForResponse(
+        (response) =>
+            isResponse(response, 'PUT', ApiPath.OMP_AO_SOKNAD_UPDATE) &&
+            finalSaveRequests.has(response.request()),
+    );
+    const recoveredSubmitPromise = page.waitForResponse((response) =>
+        isResponse(response, 'POST', ApiPath.OMP_AO_SOKNAD_SUBMIT),
+    );
+    await page.evaluate(() => {
+        const gate = (window as OmpaoTestWindow).__ompaoSaveGate;
+        if (!gate) throw new Error('Lagringsporten er ikke tilgjengelig.');
+        gate.updateStarted = false;
+        gate.holdNextUpdate = true;
+    });
+    confirming = true;
+    await confirmation.getByRole('button', { name: 'Send inn', exact: true }).click();
+    await page.waitForFunction(() => (window as OmpaoTestWindow).__ompaoSaveGate?.updateStarted);
+    expect(submitRequests).toHaveLength(1);
+    await page.evaluate(() => {
+        const gate = (window as OmpaoTestWindow).__ompaoSaveGate;
+        if (!gate?.releaseUpdate) throw new Error('Den pågående lagringen kan ikke frigis.');
+        gate.releaseUpdate();
+    });
+    const [retrySave, recoveredSubmit] = await Promise.all([retrySavePromise, recoveredSubmitPromise]);
+    expect(retrySave.status()).toBe(200);
+    expect(retrySave.fromServiceWorker()).toBe(true);
+    expectFormPayload(retrySave.request().postDataJSON(), date.iso);
+    expect(recoveredSubmit.status()).toBe(202);
+    expect(recoveredSubmit.fromServiceWorker()).toBe(true);
+    expect(recoveredSubmit.request().method()).toBe('POST');
+    expect(new URL(recoveredSubmit.url()).pathname).toBe(ApiPath.OMP_AO_SOKNAD_SUBMIT);
+    expect(recoveredSubmit.request().postDataJSON()).toEqual(failedSubmit.request().postDataJSON());
+    expect(await recoveredSubmit.request().allHeaders()).toMatchObject({ 'x-nav-norskident': APPLICANT_ID });
+    expectReceipt(await recoveredSubmit.json(), date.iso);
+    expectFormPayload(await page.evaluate(() => (window as OmpaoTestWindow).__ompaoDraftVedInnsending), date.iso);
+    expect(submitRequests).toHaveLength(2);
+    expect(finalSaveResponseOrders).toHaveLength(2);
+    expect(submitRequestOrders).toHaveLength(2);
+    expect(submitRequestOrders[0]).toBeGreaterThan(finalSaveResponseOrders[0]);
+    expect(submitRequestOrders[1]).toBeGreaterThan(finalSaveResponseOrders[1]);
+
+    await expect(
+        page.getByText(
+            'Opplysningene er sendt til behandling. Vær oppmerksom på at det kan ta litt tid før opplysningene er synlige på behandlingen i K9-sak.',
+        ),
+    ).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Oppsummering' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Tilbake til LOS' })).toBeVisible();
+    await expect(page.getByText(`Alene om omsorgen fra og med: ${date.input}`)).toBeVisible();
+    await expect(page.getByText(`Barnets identitetsnummer: ${CHILD_ID}`)).toBeVisible();
+    expect(submitRequests).toHaveLength(2);
 });
 
 test('viser klientfeil når signatur og startdato mangler', async ({ page }) => {

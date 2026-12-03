@@ -68,6 +68,10 @@ Kort logg over merkbare repo-endringer og oppsettendringer.
 
 ### Migrering fra Cypress til Playwright og komponenttester
 
+#### 2026-12-03 — Verifiserte nytt OMPAO-innsendingsforsøk
+
+- En Playwright-reise kontrollerer at feil ved innsending bevarer skjemaet, og at et nytt forsøk gjennom brukergrensesnittet gir kvittering fra lagret utkast.
+
 #### 2026-11-25 — Verifiserte bevarte journalposter ved gjenopptatte søknader
 
 - Playwright-reisene for PSB, OMPAO og OMPMA starter fra en påbegynt søknad som bare har en tidligere journalpost, og kontrollerer at gjeldende journalpost legges til uten å miste den tidligere i PUT-kroppen, i utkastet ved innsending og i kvitteringen som utledes fra utkastet. Innsendingskroppen er uendret (`norskIdent`, `soeknadId`).
