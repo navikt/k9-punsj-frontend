@@ -623,7 +623,7 @@
     "modia.lenke": "Se dialog i Modia",
     "modia.laster": "Åpner Modia",
     "modia.advarsel.tittel": "Modia kan vise feil person",
-    "modia.advarsel.tekst": "Modia åpner personen som allerede er valgt der, ikke nødvendigvis søkeren på denne journalposten. Søk opp personen på nytt i Modia før du går videre.",
+    "modia.advarsel.tekst": "Vi klarte ikke å åpne personen direkte. Modia åpner personen som allerede er valgt der, ikke nødvendigvis søkeren på denne journalposten. Søk opp personen på nytt i Modia før du går videre.",
     "modia.advarsel.kopierIdent": "Kopier søkers ID",
     "modia.advarsel.gaaTilModia": "Gå til Modia",
 

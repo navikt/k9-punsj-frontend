@@ -8,12 +8,7 @@ import { BodyLong, Box, Button, CopyButton, HStack, Link, Loader } from '@navikt
 import { genererModiaFnrCode } from 'app/api/api';
 import { PunsjDialog } from 'app/components/PunsjDialog';
 import { DokumenttypeForkortelse, dokumenttyperMedBehandlingsårValg, FordelingDokumenttype } from 'app/models/enums';
-import {
-    finnVisningsnavnForSakstype,
-    getEnvironmentVariable,
-    getModiaBaseUrl,
-    getModiaUrlWithFnrCode,
-} from 'app/utils';
+import { finnVisningsnavnForSakstype, getModiaBaseUrl, getModiaUrlWithFnrCode } from 'app/utils';
 import { RootStateType } from '../../state/RootState';
 import intlHelper from '../../utils/intlUtils';
 import LabelValue from '../skjema/LabelValue';
@@ -25,11 +20,9 @@ interface Props {
 }
 
 // Vi vil ikke ha fnr i URL-en, så vi henter en kortlivet kode fra modiacontextholder og åpner Modia med ?sokFnrCode=.
-// Feiler det, eller er MODIA_SOK_FNR_CODE_ENABLED av, vises en advarsel, siden lenken uten kode åpner personen som
-// allerede er aktiv i Modia.
+// Feiler det, vises en advarsel, siden lenken uten kode åpner personen som allerede er aktiv i Modia.
 const ModiaLenke = ({ modiaBaseUrl, ident }: { modiaBaseUrl: string; ident: string }) => {
     const intl = useIntl();
-    const brukModiaKode = getEnvironmentVariable('MODIA_SOK_FNR_CODE_ENABLED') === 'true';
     const [visAdvarsel, setVisAdvarsel] = useState(false);
     const [laster, setLaster] = useState(false);
     const forespørselRef = useRef<AbortController | null>(null);
@@ -38,10 +31,6 @@ const ModiaLenke = ({ modiaBaseUrl, ident }: { modiaBaseUrl: string; ident: stri
     useEffect(() => () => forespørselRef.current?.abort(), []);
 
     const åpneModia = async () => {
-        if (!brukModiaKode) {
-            setVisAdvarsel(true);
-            return;
-        }
         if (forespørselRef.current) {
             return;
         }
