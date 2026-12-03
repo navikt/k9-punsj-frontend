@@ -388,6 +388,10 @@ test('lagrer, validerer og sender OMPKS etter bekreftelse', async ({ page }) => 
     expect(await sent.json()).toEqual(validationReceipt);
     const lateSave = await checkedResponse(pendingSave, 200);
     expect(lateSave.request().postDataJSON()).toMatchObject({ ...expectedValues(id), klokkeslett: ENDELIG_TID });
+    const validationHeaders = await validation.request().allHeaders();
+    expect(validationHeaders['x-nav-norskident']).toBe(validationBody.soekerId);
+    expect(validationHeaders['x-nav-norskident']).toBe(SØKER_ID);
+    expect(validationHeaders['x-nav-norskident']).not.toBe(validationBody.soeknadId);
     await expect(page.getByText(/^Opplysningene er sendt til behandling\./)).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Oppsummering', exact: true })).toBeVisible();
     await expect(page.getByText(/20\.03\.2025 - 14:16/)).toBeVisible();
@@ -415,6 +419,11 @@ test('viser OMPKS-valideringsavslag og beholder utkastet uten innsending', async
     try {
         await page.getByLabel('Mottatt klokkeslett').fill(ENDELIG_TID);
         const validation = await validate(page, id, 400, ENDELIG_TID);
+        const validationBody = validation.request().postDataJSON() as Application;
+        const validationHeaders = await validation.request().allHeaders();
+        expect(validationHeaders['x-nav-norskident']).toBe(validationBody.soekerId);
+        expect(validationHeaders['x-nav-norskident']).toBe(SØKER_ID);
+        expect(validationHeaders['x-nav-norskident']).not.toBe(validationBody.soeknadId);
         heldSave = saveRequests[0];
         expect(heldSave).toBeDefined();
         expect(await validation.json()).toEqual({

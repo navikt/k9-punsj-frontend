@@ -103,6 +103,10 @@ Kort logg over merkbare repo-endringer og oppsettendringer.
 
 - Validering sender nå `soekerId` i `X-Nav-NorskIdent`. Eksisterende Playwright-reiser kontrollerer headeren uten å endre søknads-DTO-en.
 
+#### 2026-12-03 — Rettet identifikatorheader ved OMPMA-, PLS- og OMPKS-validering
+
+- Validering sender nå søkerens `soekerId` i `X-Nav-NorskIdent`. Eksisterende Playwright-reiser kontrollerer faktiske headere ved vellykket validering, backendavslag og gjenopptatt OMPMA-forhåndsvisning.
+
 #### 2026-12-03 — Verifiserte nytt OMPAO-innsendingsforsøk
 
 - En Playwright-reise kontrollerer at feil ved innsending bevarer skjemaet, og at et nytt forsøk gjennom brukergrensesnittet gir kvittering fra lagret utkast.
