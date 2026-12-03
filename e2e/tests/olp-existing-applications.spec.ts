@@ -159,7 +159,7 @@ const createCreatedApplication = (applicationId: string): Application => ({
     soekerId: SØKER_ID,
     mottattDato: '2025-12-08',
     klokkeslett: '13:36',
-    barn: { norskIdent: null, foedselsdato: null },
+    barn: { norskIdent: BARN_ID, foedselsdato: null },
     journalposter: [JOURNALPOST_ID],
     soeknadsperiode: null,
     trekkKravPerioder: [],
@@ -196,6 +196,7 @@ const installScenarioHandlers = async (page: Page, scenario: Scenario) => {
             if (!msw) throw new Error('MSW-testarbeideren er ikke tilgjengelig.');
 
             let classificationSucceeded = false;
+            let createdApplication: Application | undefined;
             const handlers = [
                 msw.http.get(journalpostPath, () =>
                     msw.HttpResponse.json(classificationSucceeded ? classifiedJp : sourceJp, {
@@ -218,15 +219,26 @@ const installScenarioHandlers = async (page: Page, scenario: Scenario) => {
                     }),
                 ),
                 msw.http.get(`${formPathPrefix}:id`, ({ params }) => {
-                    const application = scenarioData.formApplications.find(
-                        (item) => item.soeknadId === String(params.id),
-                    );
+                    const application = createdApplication?.soeknadId === String(params.id)
+                        ? createdApplication
+                        : scenarioData.formApplications.find(
+                              (item) => item.soeknadId === String(params.id),
+                          );
                     if (!application) return;
                     return msw.HttpResponse.json(application);
                 }),
-                msw.http.post(createPath, () => {
+                msw.http.post(createPath, async ({ request }) => {
                     if (!scenarioData.createdApplication) return;
-                    return msw.HttpResponse.json(scenarioData.createdApplication, { status: 201 });
+                    const body = await request.json();
+                    const childId =
+                        body && typeof body === 'object' && 'pleietrengendeIdent' in body
+                            ? body.pleietrengendeIdent
+                            : null;
+                    createdApplication = {
+                        ...scenarioData.createdApplication,
+                        barn: { norskIdent: typeof childId === 'string' ? childId : null, foedselsdato: null },
+                    };
+                    return msw.HttpResponse.json(createdApplication, { status: 201 });
                 }),
             ];
             msw.worker.use(...handlers);
@@ -397,7 +409,7 @@ const expectCreateRequest = (requests: ApplicationRequest[]) => {
     expect(createRequests[0].body).toEqual({
         journalpostId: JOURNALPOST_ID,
         norskIdent: SØKER_ID,
-        pleietrengendeId: BARN_ID,
+        pleietrengendeIdent: BARN_ID,
         k9saksnummer: SAK_ID,
     });
     expect(createRequests[0].body).not.toHaveProperty('soeknadId');
