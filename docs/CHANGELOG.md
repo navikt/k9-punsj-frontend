@@ -91,6 +91,10 @@ Kort logg over merkbare repo-endringer og oppsettendringer.
 
 ### Migrering fra Cypress til Playwright og komponenttester
 
+#### 2026-12-03 — Verifiserte OMPAO-autolagring etter feil
+
+- En Playwright-reise kontrollerer at en lagringsfeil bevarer datoen, og at neste endring lagrer både datoen og avkryssingen i mock-utkastet.
+
 #### 2026-12-03 — Verifiserte nytt OMPAO-innsendingsforsøk
 
 - En Playwright-reise kontrollerer at feil ved innsending bevarer skjemaet, og at et nytt forsøk gjennom brukergrensesnittet gir kvittering fra lagret utkast.

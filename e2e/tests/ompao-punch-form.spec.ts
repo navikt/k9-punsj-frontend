@@ -27,9 +27,14 @@ type SaveGate = {
     holdNextUpdate: boolean;
     updateStarted: boolean;
     releaseUpdate?: () => void;
+    failDate?: string;
 };
 
-type OmpaoTestWindow = Window & { __ompaoSaveGate?: SaveGate; __ompaoDraftVedInnsending?: OMPAOFormDto };
+type OmpaoTestWindow = Window & {
+    __ompaoSaveGate?: SaveGate;
+    __ompaoDraftVedInnsending?: OMPAOFormDto;
+    __ompaoSavedDraft?: () => OMPAOFormDto;
+};
 
 const INITIAL_APPLICATION: OMPAOFormDto = {
     soeknadId: APPLICATION_ID,
@@ -50,7 +55,12 @@ const isResponse = (response: Response, method: string, path: string) =>
 const isRequest = (request: Request, method: string, path: string) =>
     request.method() === method && new URL(request.url()).pathname === path;
 
-const expectFormPayload = (payload: unknown, editedDate: string, journalposter = [JOURNALPOST_ID]) => {
+const expectFormPayload = (
+    payload: unknown,
+    editedDate: string,
+    journalposter = [JOURNALPOST_ID],
+    harMedisinskeOpplysninger = false,
+) => {
     expect(payload).toMatchObject({
         soeknadId: APPLICATION_ID,
         soekerId: APPLICANT_ID,
@@ -61,7 +71,7 @@ const expectFormPayload = (payload: unknown, editedDate: string, journalposter =
         periode: { fom: editedDate },
         metadata: { signatur: 'ikkeRelevant' },
         harInfoSomIkkeKanPunsjes: false,
-        harMedisinskeOpplysninger: false,
+        harMedisinskeOpplysninger,
     });
     expect(payload).not.toHaveProperty('norskIdent');
 };
@@ -155,6 +165,7 @@ async function installMutationHandlers(
             let submitAttempts = 0;
             const gate: SaveGate = { holdNextUpdate: false, updateStarted: false };
             (window as OmpaoTestWindow).__ompaoSaveGate = gate;
+            (window as OmpaoTestWindow).__ompaoSavedDraft = () => savedApplication;
 
             const receiptFor = (application: OMPAOFormDto) => ({
                 søknadId: application.soeknadId,
@@ -187,6 +198,14 @@ async function installMutationHandlers(
                         await new Promise<void>((resolve) => {
                             gate.releaseUpdate = resolve;
                         });
+                    }
+                    if (
+                        gate.failDate &&
+                        application.soeknadId === applicationId &&
+                        application.periode.fom === gate.failDate
+                    ) {
+                        gate.failDate = undefined;
+                        return msw.HttpResponse.json({ feil: 'Syntetisk lagringsfeil' }, { status: 500 });
                     }
                     savedApplication = application;
                     return msw.HttpResponse.json(savedApplication, { status: 200 });
@@ -232,6 +251,96 @@ async function installMutationHandlers(
         },
     );
 }
+
+test('beholder OMPAO-endringen ved lagringsfeil og lagrer begge endringene ved neste endring', async ({ page }) => {
+    const date = validDate();
+    const postRequests: Request[] = [];
+    page.on('request', (request) => {
+        if (
+            isRequest(request, 'POST', ApiPath.OMP_AO_SOKNAD_VALIDER) ||
+            isRequest(request, 'POST', ApiPath.OMP_AO_SOKNAD_SUBMIT)
+        ) {
+            postRequests.push(request);
+        }
+    });
+
+    await openApplication(page);
+    await installMutationHandlers(page);
+
+    const signature = page.getByRole('radio', { name: 'Ikke relevant' });
+    const dateInput = page.getByLabel('Søker er alene om omsorgen fra og med');
+    const medicalInformation = page.getByRole('checkbox', { name: 'Dokumentet inneholder medisinske opplysninger' });
+    const error = page.getByText('Det oppsto en feil under lagring av endringer.', { exact: true });
+    const readSavedDraft = () =>
+        page.evaluate(() => {
+            const read = (window as OmpaoTestWindow).__ompaoSavedDraft;
+            if (!read) throw new Error('Lagret utkast er ikke tilgjengelig.');
+            return read();
+        });
+
+    const baselineSavePromise = page.waitForResponse(
+        (response) =>
+            isResponse(response, 'PUT', ApiPath.OMP_AO_SOKNAD_UPDATE) &&
+            response.request().postDataJSON().metadata?.signatur === 'ikkeRelevant',
+    );
+    await signature.check();
+    const baselineSave = await baselineSavePromise;
+    expect(baselineSave.status()).toBe(200);
+    expect(baselineSave.fromServiceWorker()).toBe(true);
+    const baselinePayload = baselineSave.request().postDataJSON();
+    expectFormPayload(baselinePayload, '');
+    const baselineDraft = await baselineSave.json();
+    expect(baselineDraft).toEqual(baselinePayload);
+    expect(await readSavedDraft()).toEqual(baselineDraft);
+
+    const failedSavePromise = page.waitForResponse(
+        (response) =>
+            isResponse(response, 'PUT', ApiPath.OMP_AO_SOKNAD_UPDATE) &&
+            response.request().postDataJSON().soeknadId === APPLICATION_ID &&
+            response.request().postDataJSON().periode?.fom === date.iso,
+    );
+    await page.evaluate((failedDate) => {
+        const gate = (window as OmpaoTestWindow).__ompaoSaveGate;
+        if (!gate) throw new Error('Lagringsporten er ikke tilgjengelig.');
+        gate.failDate = failedDate;
+    }, date.iso);
+    await dateInput.fill(date.input);
+    await dateInput.press('Tab');
+
+    const failedSave = await failedSavePromise;
+    expect(failedSave.status()).toBe(500);
+    expect(failedSave.fromServiceWorker()).toBe(true);
+    expect(failedSave.request().method()).toBe('PUT');
+    expect(new URL(failedSave.url()).pathname).toBe(ApiPath.OMP_AO_SOKNAD_UPDATE);
+    expectFormPayload(failedSave.request().postDataJSON(), date.iso);
+    await expect(error).toBeVisible();
+    await expect(dateInput).toHaveValue(date.input);
+    await expect(signature).toBeChecked();
+    await expect(page.getByText(APPLICANT_ID, { exact: true })).toBeVisible();
+    await expect(page.getByText(CHILD_ID, { exact: true })).toBeVisible();
+    expect(await readSavedDraft()).toEqual(baselineDraft);
+
+    const recoveredSavePromise = page.waitForResponse(
+        (response) =>
+            isResponse(response, 'PUT', ApiPath.OMP_AO_SOKNAD_UPDATE) &&
+            response.request().postDataJSON().soeknadId === APPLICATION_ID &&
+            response.request().postDataJSON().harMedisinskeOpplysninger === true,
+    );
+    await medicalInformation.check();
+    const recoveredSave = await recoveredSavePromise;
+    expect(recoveredSave.status()).toBe(200);
+    expect(recoveredSave.fromServiceWorker()).toBe(true);
+    expect(recoveredSave.request().method()).toBe('PUT');
+    expect(new URL(recoveredSave.url()).pathname).toBe(ApiPath.OMP_AO_SOKNAD_UPDATE);
+    const recoveredPayload = recoveredSave.request().postDataJSON();
+    expectFormPayload(recoveredPayload, date.iso, [JOURNALPOST_ID], true);
+    expect(await recoveredSave.json()).toEqual(recoveredPayload);
+    expect(await readSavedDraft()).toEqual(recoveredPayload);
+    await expect(dateInput).toHaveValue(date.input);
+    await expect(medicalInformation).toBeChecked();
+    await expect(error).toHaveCount(0);
+    expect(postRequests).toEqual([]);
+});
 
 test('sender inn OMPAO-søknaden og viser kvitteringen', async ({ page }) => {
     const date = validDate();
