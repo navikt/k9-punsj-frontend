@@ -850,7 +850,11 @@ test('beholder tidligere journalpost når en påbegynt OMPMA-søknad gjenopptas'
     await page.getByRole('button', { name: 'Send inn', exact: true }).click();
     const validationResponse = await validationResponsePromise;
     expect(validationResponse.status()).toBe(202);
-    // Journalposter i valideringsforespørselen sjekkes ikke her: den bygges fra Formik-verdiene, som ikke får gjeldende journalpost.
+    expect(validationResponse.request().postDataJSON()).toMatchObject({
+        soeknadId: SØKNAD_ID,
+        soekerId: SØKER_ID,
+        journalposter: forventedeJournalposter,
+    });
 
     await page.getByRole('dialog', { name: 'validertSoknadModal' }).getByRole('button', { name: 'Videre', exact: true }).click();
     const submitResponsePromise = page.waitForResponse((response) =>
