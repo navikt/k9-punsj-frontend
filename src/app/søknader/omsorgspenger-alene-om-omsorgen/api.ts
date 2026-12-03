@@ -104,7 +104,7 @@ export const useValiderSoeknadMutation = (
         isValid?: boolean;
     }) => {
         try {
-            const data = await validerSoeknad(payload, payload.norskIdent);
+            const data = await validerSoeknad(payload, payload.soekerId);
             if ('ytelse' in data && skalForhaandsviseSoeknad && isValid) {
                 const kvitteringResponse = data as IOMPAOSoknadKvittering;
                 hooks.setVisForhaandsvisModal(true);

@@ -55,6 +55,12 @@ const isResponse = (response: Response, method: string, path: string) =>
 const isRequest = (request: Request, method: string, path: string) =>
     request.method() === method && new URL(request.url()).pathname === path;
 
+const expectApplicantIdHeader = async (request: Request) => {
+    const headers = await request.allHeaders();
+    expect(headers['x-nav-norskident']).toBe(APPLICANT_ID);
+    expect(headers['x-nav-norskident']).not.toBe(APPLICATION_ID);
+};
+
 const expectFormPayload = (
     payload: unknown,
     editedDate: string,
@@ -402,6 +408,7 @@ test('sender inn OMPAO-søknaden og viser kvitteringen', async ({ page }) => {
     expect(previewValidation.status()).toBe(202);
     expect(previewValidation.fromServiceWorker()).toBe(true);
     expectFormPayload(previewValidation.request().postDataJSON(), date.iso, journalposter);
+    await expectApplicantIdHeader(previewValidation.request());
     expectReceipt(await previewValidation.json(), date.iso, journalposter);
 
     const preview = page.getByTestId('validertOMPAOSoknadModal');
@@ -442,6 +449,7 @@ test('sender inn OMPAO-søknaden og viser kvitteringen', async ({ page }) => {
     const finalValidation = await finalValidationPromise;
     expect(finalValidation.status()).toBe(202);
     expectFormPayload(finalValidation.request().postDataJSON(), date.iso, journalposter);
+    await expectApplicantIdHeader(finalValidation.request());
     await expect(page.getByTestId('validertOMPAOSoknadModal')).toHaveCount(0);
     const finalSaveRequest = await finalSaveRequestPromise;
     expectFormPayload(finalSaveRequest.postDataJSON(), date.iso, journalposter);
@@ -542,6 +550,7 @@ test('sender inn OMPAO-søknaden på nytt etter midlertidig sendefeil', async ({
     expect(previewValidation.status()).toBe(202);
     expect(previewValidation.fromServiceWorker()).toBe(true);
     expectFormPayload(previewValidation.request().postDataJSON(), date.iso);
+    await expectApplicantIdHeader(previewValidation.request());
     expectReceipt(await previewValidation.json(), date.iso);
     const preview = page.getByTestId('validertOMPAOSoknadModal');
     await expect(preview).toBeVisible();
@@ -608,6 +617,7 @@ test('sender inn OMPAO-søknaden på nytt etter midlertidig sendefeil', async ({
     expect(retryPreview.status()).toBe(202);
     expect(retryPreview.fromServiceWorker()).toBe(true);
     expectFormPayload(retryPreview.request().postDataJSON(), date.iso);
+    await expectApplicantIdHeader(retryPreview.request());
     await expect(preview).toBeVisible();
     await expect(preview).toContainText(date.input);
     await page.getByRole('button', { name: 'Videre', exact: true }).click();
@@ -682,6 +692,7 @@ test('viser klientfeil når signatur og startdato mangler', async ({ page }) => 
     await page.getByRole('button', { name: 'Send inn', exact: true }).click();
     const validationResponse = await validationResponsePromise;
     expect(validationResponse.status()).toBe(202);
+    await expectApplicantIdHeader(validationResponse.request());
 
     await expect(
         page.getByText('Du må fikse disse feilene før du kan sende inn punsjemeldingen.'),
@@ -718,6 +729,7 @@ test('viser backendfeil uten å åpne preview eller sende inn', async ({ page })
     expect(validationResponse.status()).toBe(400);
     expect(validationResponse.fromServiceWorker()).toBe(true);
     expectFormPayload(validationResponse.request().postDataJSON(), date.iso);
+    await expectApplicantIdHeader(validationResponse.request());
     expect(await validationResponse.json()).toMatchObject({
         feil: [
             {
