@@ -6,6 +6,10 @@ export const setHash = (hash: string) => {
 
 export const getHash = () => window.location.hash;
 
+export const navigateTo = (url: string) => {
+    window.location.assign(url);
+};
+
 export const setDokQuery = (query: { [key: string]: string }) => {
     // change the dok query
     const params = new URLSearchParams(query);

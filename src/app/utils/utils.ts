@@ -131,18 +131,21 @@ export const finnForkortelseForDokumenttype = (
     return dokumenttyper.find((dt) => dt.navn === dokumenttype)?.forkortelse;
 };
 
-export const getModiaPath = (fødselsnummer?: string) => {
+export const getModiaBaseUrl = (): string | null => {
     const { host } = window.location;
-    if (!fødselsnummer) {
-        return null;
-    }
     if (host.includes('intern.dev.nav.no') || host.includes('localhost')) {
-        return `https://app-q1.adeo.no/modiapersonoversikt/person/${fødselsnummer}/meldinger/`;
+        return 'https://modiapersonoversikt.intern.dev.nav.no/';
     }
     if (host.includes('intern.nav.no')) {
-        return `https://app.adeo.no/modiapersonoversikt/person/${fødselsnummer}/meldinger/`;
+        return 'https://modiapersonoversikt.intern.nav.no/';
     }
     return null;
+};
+
+export const getModiaUrlWithFnrCode = (modiaBaseUrl: string, fnrCode: string): string => {
+    const url = new URL(modiaBaseUrl);
+    url.searchParams.set('sokFnrCode', fnrCode);
+    return url.toString();
 };
 
 export function timerOgMinutterTilTimerMedDesimaler({ timer, minutter }: ITimerOgMinutterString): string {

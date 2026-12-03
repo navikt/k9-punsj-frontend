@@ -43,9 +43,10 @@ spec:
     outbound:
       {{#if outboundRules}}
       rules:
-      {{#each outboundRules as |outboundRule|}}
-       - application: {{outboundRule}}
-       {{/each}}
+      {{#each outboundRules}}
+       - application: {{application}}
+         {{#if namespace}}namespace: {{namespace}}{{/if}}
+      {{/each}}
       {{/if}}
       external:
       {{#each outboundExternalHosts as |host|}}
