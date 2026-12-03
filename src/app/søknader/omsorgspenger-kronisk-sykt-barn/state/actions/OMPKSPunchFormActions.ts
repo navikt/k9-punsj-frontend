@@ -349,7 +349,7 @@ export function submitOMPKSSoknad(norskIdent: string, soeknadId: string) {
 }
 
 export function validerOMPKSSoknad(soknad: IOMPKSSoknadUt, erMellomlagring?: boolean) {
-    const norskIdent: string = !soknad.soeknadId ? '' : soknad.soeknadId;
+    const norskIdent: string = !soknad.soekerId ? '' : soknad.soekerId;
 
     return (dispatch: any) => {
         dispatch(validerOMPKSSoknadRequestAction());

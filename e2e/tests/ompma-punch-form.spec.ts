@@ -587,8 +587,13 @@ test('viser backendens SøknadFeil og beholder skjemaverdiene uten å sende', as
     const validationResponse = await validationResponsePromise;
     expect(validationResponse.status()).toBe(400);
     expect(validationResponse.fromServiceWorker()).toBe(true);
+    const validationBody = validationResponse.request().postDataJSON() as ApplicationRequestBody;
+    const validationHeaders = await validationResponse.request().allHeaders();
+    expect(validationHeaders['x-nav-norskident']).toBe(validationBody.soekerId);
+    expect(validationHeaders['x-nav-norskident']).toBe(SØKER_ID);
+    expect(validationHeaders['x-nav-norskident']).not.toBe(validationBody.soeknadId);
     expect(
-        meaningfulApplicationValues(validationResponse.request().postDataJSON() as ApplicationRequestBody),
+        meaningfulApplicationValues(validationBody),
     ).toEqual(meaningfulApplicationValues(savedValues));
     expect(await validationResponse.json()).toEqual({
         feil: [
@@ -653,6 +658,10 @@ test('lagrer, validerer, bekrefter og sender OMPMA-søknaden med kvittering', as
     expect(validationResponse.fromServiceWorker()).toBe(true);
     const validatedValues = validationResponse.request().postDataJSON() as ApplicationRequestBody;
     const savedValues = saveResponse.request().postDataJSON() as ApplicationRequestBody;
+    const validationHeaders = await validationResponse.request().allHeaders();
+    expect(validationHeaders['x-nav-norskident']).toBe(validatedValues.soekerId);
+    expect(validationHeaders['x-nav-norskident']).toBe(SØKER_ID);
+    expect(validationHeaders['x-nav-norskident']).not.toBe(validatedValues.soeknadId);
     expect(meaningfulApplicationValues(validatedValues)).toEqual(meaningfulApplicationValues(savedValues));
 
     const validationReceipt = await validationResponse.json();
@@ -850,7 +859,12 @@ test('beholder tidligere journalpost når en påbegynt OMPMA-søknad gjenopptas'
     await page.getByRole('button', { name: 'Send inn', exact: true }).click();
     const validationResponse = await validationResponsePromise;
     expect(validationResponse.status()).toBe(202);
-    expect(validationResponse.request().postDataJSON()).toMatchObject({
+    const validationBody = validationResponse.request().postDataJSON() as ApplicationRequestBody;
+    const validationHeaders = await validationResponse.request().allHeaders();
+    expect(validationHeaders['x-nav-norskident']).toBe(validationBody.soekerId);
+    expect(validationHeaders['x-nav-norskident']).toBe(SØKER_ID);
+    expect(validationHeaders['x-nav-norskident']).not.toBe(validationBody.soeknadId);
+    expect(validationBody).toMatchObject({
         soeknadId: SØKNAD_ID,
         soekerId: SØKER_ID,
         journalposter: forventedeJournalposter,

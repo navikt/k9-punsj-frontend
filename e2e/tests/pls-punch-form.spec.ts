@@ -347,6 +347,10 @@ test('lagrer, validerer, bekrefter og sender PLS-søknaden fra det lagrede utkas
 
     const validated = await validateThroughUI(page, 202);
     const validatedDraft = validated.request().postDataJSON();
+    const validationHeaders = await validated.request().allHeaders();
+    expect(validationHeaders['x-nav-norskident']).toBe(validatedDraft.soekerId);
+    expect(validationHeaders['x-nav-norskident']).toBe(SØKER_ID);
+    expect(validationHeaders['x-nav-norskident']).not.toBe(validatedDraft.soeknadId);
     expect(validatedDraft).toMatchObject({ k9saksnummer: FAGSAK.fagsakId });
     expect(validatedDraft).not.toEqual(saved.request().postDataJSON());
     expect(await readStoredDraft(page)).toEqual(validatedDraft);
@@ -400,6 +404,11 @@ test('viser backendfeil ved gyldige PLS-verdier og beholder utkastet uten å sen
     const saved = await fillForm(page);
     expect(writes.validations()).toHaveLength(0);
     const validated = await validateThroughUI(page, 400);
+    const validationBody = validated.request().postDataJSON();
+    const validationHeaders = await validated.request().allHeaders();
+    expect(validationHeaders['x-nav-norskident']).toBe(validationBody.soekerId);
+    expect(validationHeaders['x-nav-norskident']).toBe(SØKER_ID);
+    expect(validationHeaders['x-nav-norskident']).not.toBe(validationBody.soeknadId);
     expect(await validated.json()).toEqual(backendError);
     expect(await readStoredDraft(page)).toEqual(saved.request().postDataJSON());
 
