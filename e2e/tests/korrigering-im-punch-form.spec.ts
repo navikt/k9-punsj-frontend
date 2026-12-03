@@ -1069,6 +1069,12 @@ test('lagrer, validerer, bekrefter og sender korrigering av inntektsmelding', as
     await expect(review).toContainText(ARBEIDSFORHOLD_ID);
     await expect(review).toContainText('01.11.2024 - 02.11.2024');
     expect(events.filter(({ kind, method, path }) => kind === 'request' && method === 'POST' && path === ApiPath.OMS_SOKNAD_SUBMIT)).toEqual([]);
+    expect(
+        events.filter(
+            ({ kind, method, path }) =>
+                kind === 'request' && method === 'POST' && path === ApiPath.OMS_SOKNAD_VALIDER,
+        ),
+    ).toHaveLength(1);
 
     await review.getByRole('button', { name: 'Videre', exact: true }).click();
     const confirmation = page.getByRole('dialog', { name: 'modalerdusikkersendinn' });
@@ -1170,25 +1176,75 @@ test('beholder verdiene og kan prøve valideringen på nytt etter backendfeil', 
     await expect(page.getByLabel('Fra og med', { exact: true })).toHaveValue('01.11.2024');
     await expect(page.getByLabel('Til og med', { exact: true })).toHaveValue('02.11.2024');
     expect(
+        events.filter(
+            ({ kind, method, path }) =>
+                kind === 'request' && method === 'POST' && path === ApiPath.OMS_SOKNAD_VALIDER,
+        ),
+    ).toHaveLength(1);
+    expect(
         events.filter(({ kind, method, path }) => kind === 'request' && method === 'POST' && path === ApiPath.OMS_SOKNAD_SUBMIT),
     ).toEqual([]);
 
+    await page.evaluate(() => window.dispatchEvent(new Event('korrigering-im-validation-retry')));
     const retryValidationResponsePromise = page.waitForResponse(
         (response) =>
             isApiResponse(response, 'POST', ApiPath.OMS_SOKNAD_VALIDER) &&
-            response.status() === 202,
+            response.status() === 202 &&
+            response.request().postDataJSON().klokkeslett === expected.klokkeslett,
     );
-    await page.evaluate(() => window.dispatchEvent(new Event('korrigering-im-validation-retry')));
     await page.getByRole('button', { name: 'Send inn', exact: true }).click();
     const retryValidationResponse = await retryValidationResponsePromise;
     expect(retryValidationResponse.status()).toBe(202);
     expect(retryValidationResponse.fromServiceWorker()).toBe(true);
     expectValidationRequest(retryValidationResponse, expected);
+    expect(
+        events.filter(
+            ({ kind, method, path }) =>
+                kind === 'request' && method === 'POST' && path === ApiPath.OMS_SOKNAD_VALIDER,
+        ),
+    ).toHaveLength(2);
 
     const review = page.getByRole('dialog', { name: 'validertSoknadModal' });
     await expect(review).toBeVisible();
     await expect(review).toContainText(ARBEIDSGIVER_ID);
     await expect(review).toContainText('01.11.2024 - 02.11.2024');
+    expect(
+        events.filter(({ kind, method, path }) => kind === 'request' && method === 'POST' && path === ApiPath.OMS_SOKNAD_SUBMIT),
+    ).toEqual([]);
+    await review.getByRole('button', { name: 'Avbryt', exact: true }).click();
+    await expect(review).toHaveCount(0);
+
+    const expectedAfterEdit = { ...expected, klokkeslett: '15:01' };
+    const editSaveResponsePromise = page.waitForResponse(
+        (response) =>
+            isApiResponse(response, 'PUT', ApiPath.OMS_SOKNAD_UPDATE) &&
+            response.request().postDataJSON().klokkeslett === expectedAfterEdit.klokkeslett,
+    );
+    const editValidationResponsePromise = page.waitForResponse(
+        (response) =>
+            isApiResponse(response, 'POST', ApiPath.OMS_SOKNAD_VALIDER) &&
+            response.request().postDataJSON().klokkeslett === expectedAfterEdit.klokkeslett,
+    );
+    await page.getByLabel('Tidspunkt', { exact: true }).fill(expectedAfterEdit.klokkeslett);
+    const [editSaveResponse, editValidationResponse] = await Promise.all([
+        editSaveResponsePromise,
+        editValidationResponsePromise,
+    ]);
+    expect(editSaveResponse.status()).toBe(200);
+    expect(editSaveResponse.fromServiceWorker()).toBe(true);
+    expect(editSaveResponse.request().postDataJSON()).toEqual(expectedAfterEdit);
+    expect(await editSaveResponse.json()).toEqual(expectedAfterEdit);
+    expect(editValidationResponse.status()).toBe(202);
+    expect(editValidationResponse.fromServiceWorker()).toBe(true);
+    expectValidationRequest(editValidationResponse, expectedAfterEdit);
+    await expect(page.getByLabel('Tidspunkt', { exact: true })).toHaveValue(expectedAfterEdit.klokkeslett);
+    await expect(page.getByRole('dialog', { name: 'validertSoknadModal' })).toHaveCount(0);
+    expect(
+        events.filter(
+            ({ kind, method, path }) =>
+                kind === 'request' && method === 'POST' && path === ApiPath.OMS_SOKNAD_VALIDER,
+        ),
+    ).toHaveLength(3);
     expect(
         events.filter(({ kind, method, path }) => kind === 'request' && method === 'POST' && path === ApiPath.OMS_SOKNAD_SUBMIT),
     ).toEqual([]);
