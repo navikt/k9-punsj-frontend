@@ -4,6 +4,7 @@
             "app/*": ["./src/app/*"]
         },
         "outDir": "build/dist",
+        "rootDir": "./src",
         "module": "esnext",
         "target": "esnext",
         "lib": ["es6", "dom", "ES2021"],
