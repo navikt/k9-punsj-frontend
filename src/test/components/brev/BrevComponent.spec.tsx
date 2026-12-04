@@ -350,6 +350,70 @@ describe('BrevComponent', () => {
         await waitFor(() => expect(screen.getByRole('button', { name: 'Send brev' })).toBeEnabled());
     });
 
+    it('fjerner sendestatus når en annen mal velges etter vellykket sending', async () => {
+        const user = userEvent.setup();
+        renderBrev();
+
+        await velgMalOgMottaker(user);
+        await fyllInnFritekstbrev(user);
+        await bekreftSending(user);
+
+        const successMessage = 'Brev sendt! Du kan nå sende nytt brev til annen mottaker.';
+        expect(await screen.findByText(successMessage)).toBeVisible();
+        expect(requestsFor(ApiPath.BREV_BESTILL)).toHaveLength(1);
+
+        const mal = screen.getByRole('combobox', { name: 'Velg mal' });
+        await user.selectOptions(mal, 'INNHEN');
+        expect(mal).toHaveValue('INNHEN');
+        expect(screen.queryByText(successMessage)).not.toBeInTheDocument();
+        expect(requestsFor(ApiPath.BREV_BESTILL)).toHaveLength(1);
+    });
+
+    it('fjerner sendestatus når en annen mottaker velges etter vellykket sending', async () => {
+        const user = userEvent.setup();
+        renderBrev();
+
+        await velgMalOgMottaker(user);
+        await fyllInnFritekstbrev(user);
+        await bekreftSending(user);
+
+        const successMessage = 'Brev sendt! Du kan nå sende nytt brev til annen mottaker.';
+        expect(await screen.findByText(successMessage)).toBeVisible();
+        expect(requestsFor(ApiPath.BREV_BESTILL)).toHaveLength(1);
+
+        const mottaker = screen.getByRole('combobox', { name: 'Velg mottaker' });
+        await user.selectOptions(mottaker, '979312059');
+        expect(mottaker).toHaveValue('979312059');
+        expect(screen.queryByText(successMessage)).not.toBeInTheDocument();
+        expect(requestsFor(ApiPath.BREV_BESTILL)).toHaveLength(1);
+    });
+
+    it('fjerner sendefeil ved mottakerbytte uten å fjerne informasjon om usendt brev', async () => {
+        const user = userEvent.setup();
+        sendReplies = [new Response(null, { status: 500 })];
+        const callback = vi.fn();
+        const setInfo = vi.fn();
+        renderBrev({ brevSendtCallback: callback, setVisBrevIkkeSendtInfoboks: setInfo });
+
+        await velgMalOgMottaker(user);
+        await fyllInnFritekstbrev(user);
+        await bekreftSending(user);
+
+        const errorMessage = 'Sending av brev feilet.';
+        expect(await screen.findByText(errorMessage)).toBeVisible();
+        expect(requestsFor(ApiPath.BREV_BESTILL)).toHaveLength(1);
+        expect(callback).not.toHaveBeenCalled();
+        expect(setInfo).toHaveBeenLastCalledWith(true);
+
+        const mottaker = screen.getByRole('combobox', { name: 'Velg mottaker' });
+        await user.selectOptions(mottaker, '979312059');
+        expect(mottaker).toHaveValue('979312059');
+        expect(screen.queryByText(errorMessage)).not.toBeInTheDocument();
+        expect(requestsFor(ApiPath.BREV_BESTILL)).toHaveLength(1);
+        expect(callback).not.toHaveBeenCalled();
+        expect(setInfo).toHaveBeenLastCalledWith(true);
+    });
+
     it.each([400, 500])('beholder brevverdier etter HTTP %s og sender på nytt ved 200', async (status) => {
         const user = userEvent.setup();
         sendReplies = [new Response(null, { status }), new Response(null, { status: 200 })];
