@@ -18,7 +18,6 @@ export interface EnvVariables {
     OMP_AO_ENABLED: string;
     POSTMOTTAK_TOGGLE: string;
     PSB_TILLAT_BARN_MED_FAGSAK_VIDERE: string;
-    MODIA_SOK_FNR_CODE_ENABLED: string;
 }
 
 export default async function setEnvVariables(): Promise<void> {
@@ -38,7 +37,6 @@ export default async function setEnvVariables(): Promise<void> {
         OMP_AO_ENABLED: envVariables.OMP_AO_ENABLED,
         POSTMOTTAK_TOGGLE: envVariables.POSTMOTTAK_TOGGLE,
         PSB_TILLAT_BARN_MED_FAGSAK_VIDERE: envVariables.PSB_TILLAT_BARN_MED_FAGSAK_VIDERE,
-        MODIA_SOK_FNR_CODE_ENABLED: envVariables.MODIA_SOK_FNR_CODE_ENABLED,
     };
     (window as any).appSettings = JSON.parse(JSON.stringify(appSettings));
 }
