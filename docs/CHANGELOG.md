@@ -91,6 +91,10 @@ Kort logg over merkbare repo-endringer og oppsettendringer.
 
 ### Migrering fra Cypress til Playwright og komponenttester
 
+#### 2026-12-04 — Testet retur ved manglende søknad
+
+- Playwright tester feilmelding og retur til startsiden når henting av en OMPAO- eller PSB-søknad gir 404, uten skrivekall til søknaden.
+
 #### Oppfølgingsliste (2026-12-04)
 
 - Dokumenterte rettede funn med regresjonsdekning, samt gjenstående funn, usikkerhet, mulige rettinger og nødvendige regresjonstester i [oppfølgingslisten](test-migration-findings.md).

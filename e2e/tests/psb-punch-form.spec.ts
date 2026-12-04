@@ -80,6 +80,50 @@ async function installResumedDraftHandlers(page: import('@playwright/test').Page
     );
 }
 
+test('går tilbake til start når PSB-søknaden ikke finnes', async ({ page }) => {
+    const applicationPath = ApiPath.PSB_SOKNAD_GET.replace('{id}', SØKNAD_ID);
+    const mutations: Request[] = [];
+    page.on('request', (request) => {
+        if (
+            isRequest(request, 'POST', ApiPath.PSB_SOKNAD_CREATE) ||
+            isRequest(request, 'PUT', ApiPath.PSB_SOKNAD_UPDATE) ||
+            isRequest(request, 'POST', ApiPath.PSB_SOKNAD_VALIDER) ||
+            isRequest(request, 'POST', ApiPath.PSB_SOKNAD_SUBMIT)
+        ) {
+            mutations.push(request);
+        }
+    });
+
+    await page.addInitScript((path) => {
+        Object.defineProperty(window, 'msw', {
+            configurable: true,
+            set(msw: NonNullable<Window['msw']>) {
+                Object.defineProperty(window, 'msw', { configurable: true, value: msw, writable: true });
+                msw.worker.use(msw.http.get(path, () => new msw.HttpResponse(null, { status: 404 })));
+            },
+        });
+    }, applicationPath);
+
+    const applicationResponsePromise = page.waitForResponse((response) =>
+        isResponse(response, 'GET', applicationPath),
+    );
+    await page.goto(`/journalpost/${JOURNALPOST_ID}/pleiepenger-sykt-barn/skjema/${SØKNAD_ID}`);
+    const applicationResponse = await applicationResponsePromise;
+    expect(applicationResponse.status()).toBe(404);
+    expect(applicationResponse.fromServiceWorker()).toBe(true);
+
+    await expect(page.getByText(`Kunne ikke finne mappe med id ${SØKNAD_ID}.`, { exact: true })).toBeVisible();
+    const returnButton = page.getByRole('button', { name: 'Tilbake til start' });
+    await expect(returnButton).toBeVisible();
+    await expect(page.getByTestId('mottattDato')).toHaveCount(0);
+    expect(mutations).toHaveLength(0);
+
+    await returnButton.click();
+    await expect(page).toHaveURL((url) => url.pathname === '/');
+    await expect(page.getByRole('textbox', { name: 'Journalpost-ID' })).toBeVisible();
+    expect(mutations).toHaveLength(0);
+});
+
 test('lagrer og sender inn endret mottaksdato i PSB-skjemaet', async ({ page }) => {
     const applicationPath = ApiPath.PSB_SOKNAD_GET.replace('{id}', SØKNAD_ID);
     const submitRequests: Record<string, unknown>[] = [];

@@ -148,6 +148,51 @@ async function installResumedGetHandler(page: Page, application: OMPAOFormDto) {
     );
 }
 
+test('går tilbake til start når OMPAO-søknaden ikke finnes', async ({ page }) => {
+    const mutations: Request[] = [];
+    page.on('request', (request) => {
+        if (
+            isRequest(request, 'POST', ApiPath.OMP_AO_SOKNAD_CREATE) ||
+            isRequest(request, 'PUT', ApiPath.OMP_AO_SOKNAD_UPDATE) ||
+            isRequest(request, 'POST', ApiPath.OMP_AO_SOKNAD_VALIDER) ||
+            isRequest(request, 'POST', ApiPath.OMP_AO_SOKNAD_SUBMIT)
+        ) {
+            mutations.push(request);
+        }
+    });
+
+    await page.addInitScript((applicationPath) => {
+        Object.defineProperty(window, 'msw', {
+            configurable: true,
+            set(msw: NonNullable<Window['msw']>) {
+                Object.defineProperty(window, 'msw', { configurable: true, value: msw, writable: true });
+                msw.worker.use(msw.http.get(applicationPath, () => new msw.HttpResponse(null, { status: 404 })));
+            },
+        });
+    }, APPLICATION_PATH);
+
+    const applicationResponsePromise = page.waitForResponse((response) =>
+        isResponse(response, 'GET', APPLICATION_PATH),
+    );
+    await page.goto(APPLICATION_ROUTE);
+    const applicationResponse = await applicationResponsePromise;
+    expect(applicationResponse.status()).toBe(404);
+    expect(applicationResponse.fromServiceWorker()).toBe(true);
+
+    await expect(page.getByText(`Kunne ikke finne mappe med id ${APPLICATION_ID}.`, { exact: true })).toBeVisible({
+        timeout: 15_000,
+    });
+    const returnButton = page.getByRole('button', { name: 'Tilbake til start' });
+    await expect(returnButton).toBeVisible();
+    await expect(page.getByLabel('Søker er alene om omsorgen fra og med')).toHaveCount(0);
+    expect(mutations).toHaveLength(0);
+
+    await returnButton.click();
+    await expect(page).toHaveURL((url) => url.pathname === '/');
+    await expect(page.getByRole('textbox', { name: 'Journalpost-ID' })).toBeVisible();
+    expect(mutations).toHaveLength(0);
+});
+
 async function installMutationHandlers(
     page: Page,
     validationError = false,
