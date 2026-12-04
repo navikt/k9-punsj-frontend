@@ -91,6 +91,10 @@ Kort logg over merkbare repo-endringer og oppsettendringer.
 
 ### Migrering fra Cypress til Playwright og komponenttester
 
+#### 2026-12-04 — Flyttet gjentatte kopieringsvilkår til komponenttester
+
+- Komponenttester dekker alle sju dokumentvalg for behandlet journalpost. Playwright beholder oppstart og fire representative varianter; ingen test utfører kopiering.
+
 #### 2026-12-04 — Testet nullstilling av brevstatus
 
 - Komponenttester dekker nullstilling av sendestatus ved bytte av mal eller mottaker og bevarer informasjon om usendt brev ved sendefeil.

@@ -663,21 +663,21 @@ Scenarioene bruker separate Playwright-kontekster og et behandlingsår valgt fra
 
 ## Allerede behandlet journalpost
 
-`fordeling-already-processed.spec.ts` erstatter alle 12 blokkene i `cypress/e2e/fordeling/JpAlleredeBehandlet.cy.js`. Oppstartsblokkene er samlet i én test; de sju dokumentvariantene kjører i separate Playwright-kontekster. Alle testene verifiserer at Kopier ikke sendes og at ruten forblir på journalposten.
+`fordeling-already-processed.spec.ts` dekker oppstartsblokkene og fire representative dokumentvarianter fra `cypress/e2e/fordeling/JpAlleredeBehandlet.cy.js`. Alle fem Playwright-testene kontrollerer at Kopier ikke sendes og at ruten forblir på journalposten. Komponenttesten `src/test/components/fordeling/JournalpostAlleredeBehandlet.spec.tsx` dekker alle sju dokumentvalg med ekte felt og Redux-state. Aktiv Kopier bekrefter ikke at kopiering eller personoppslag er fullført.
 
-| Cypress-blokk | Playwright-dekning |
+| Cypress-blokk | Erstatningsdekning |
 | --- | --- |
 | Åpne journalpost 310 | Oppstartstesten åpner `/journalpost/310` og kontrollerer GET-status 201 og svar fra service worker. |
 | Skjul dokumentvindu | Oppstartstesten viser PDF-en, klikker **Skjul** og sjekker at PDF-en skjules. |
 | Journalpostpanel | Oppstartstesten sjekker journalpostnummer, søkeretikett og -identitet, og at Sakstype mangler. |
 | Kopieringsinformasjon | Oppstartstesten sjekker varselet for en allerede behandlet journalpost. |
 | Dokumentvalg | Oppstartstesten sjekker Pleiepenger, Omsorgspenger og Pleiepenger i livets sluttfase, alle fem underalternativene, fravær av **Annet** og deaktivert Kopier før et konkret valg. |
-| Pleiepenger | Den parameteriserte reisen sjekker barn nummer tre, manuell ident med overgang tilbake til barnelisten og kopiering til annen søker. |
-| Ekstra omsorgsdager ved kronisk sykdom eller funksjonshemming | Samme barneliste-, manuell ident- og annen søker-reise for dette underalternativet. |
-| Ekstra omsorgsdager når søker er alene om omsorgen | Samme barneliste-, manuell ident- og annen søker-reise for dette underalternativet. |
+| Pleiepenger | Den parameteriserte reisen sjekker barn nummer tre, manuell ident med overgang tilbake til barnelisten og valg av annen søker. |
+| Ekstra omsorgsdager ved kronisk sykdom eller funksjonshemming | Komponenttesten for OMPKS kontrollerer barneliste, tomt og utfylt manuelt identfelt, retur til listen og annen søker. PSB-reisen beholder browserdekning for gruppen. |
+| Ekstra omsorgsdager når søker er alene om omsorgen | Komponenttesten for OMPAO kontrollerer barneliste, tomt og utfylt manuelt identfelt, retur til listen og annen søker. PSB-reisen beholder browserdekning for gruppen. |
 | Ekstra omsorgsdager når søker er midlertidig alene om omsorgen | Sjekker deaktivert Kopier, annen part, informasjonen for to søkere, annen søker og at annen part beholdes. |
 | Direkte utbetaling av omsorgspenger | Sjekker deaktivert Kopier, et tilgjengelig behandlingsår, annen søker og at året beholdes. |
-| Korrigering av inntektsmelding omsorgspenger AG | Sjekker deaktivert Kopier, et tilgjengelig behandlingsår, annen søker og at året beholdes. |
+| Korrigering av inntektsmelding omsorgspenger AG | Komponenttesten for KorrigeringIM kontrollerer deaktivert Kopier, valg av år, annen søker og at året beholdes. OMPUT-reisen beholder browserdekning for år. |
 | Pleiepenger i livets sluttfase | Sjekker manuell pleietrengende, annen søker og korrigering av partsforhold når søker også er pleietrengende. |
 
 ## Fordeling nullstilling

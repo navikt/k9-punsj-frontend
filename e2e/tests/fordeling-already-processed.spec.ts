@@ -57,20 +57,9 @@ const expectNoCopyAndOriginalRoute = async (page: Page, requests: string[]) => {
     await expect(page).toHaveURL((url) => url.pathname === `/journalpost/${journalpostId}`);
 };
 
+// OMPKS, OMPAO og KorrigeringIM dekkes av JournalpostAlleredeBehandlet.spec.tsx.
 const benefitVariants = [
     { name: 'Pleiepenger', choice: 'Pleiepenger sykt barn', flow: 'child-list' },
-    {
-        name: 'Ekstra omsorgsdager ved kronisk sykt eller funksjonshemmet barn',
-        choice: 'Ekstra omsorgsdager ved kronisk sykt eller funksjonshemmet barn',
-        flow: 'child-list',
-        omsorgspenger: true,
-    },
-    {
-        name: 'Ekstra omsorgsdager når du er alene om omsorgen',
-        choice: 'Ekstra omsorgsdager når du er alene om omsorgen',
-        flow: 'child-list',
-        omsorgspenger: true,
-    },
     {
         name: 'Ekstra omsorgsdager når du er midlertidig alene om omsorgen',
         choice: 'Ekstra omsorgsdager når du er midlertidig alene om omsorgen',
@@ -80,12 +69,6 @@ const benefitVariants = [
     {
         name: 'Omsorgspenger: direkte utbetaling av omsorgspenger',
         choice: 'Omsorgspenger: direkte utbetaling av omsorgspenger',
-        flow: 'processing-year',
-        omsorgspenger: true,
-    },
-    {
-        name: 'Korrigering av inntektsmelding omsorgspenger AG',
-        choice: 'Korrigering av inntektsmelding omsorgspenger AG',
         flow: 'processing-year',
         omsorgspenger: true,
     },
