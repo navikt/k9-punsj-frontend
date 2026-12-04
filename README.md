@@ -78,6 +78,8 @@ yarn test:pw
 
 `yarn test:pw` starter appen i testmodus automatisk med `yarn start:e2e`. Bruk `yarn test:pw:ui` for interaktiv kjøring.
 
+Rettede og gjenstående produktfunn med regresjonsdekning og videre testbehov er beskrevet i [oppfølgingslisten](docs/test-migration-findings.md).
+
 Enhetstester, Playwright, lint og build valideres automatisk i GitHub Actions på pull requests og på pushes til [master](https://github.com/navikt/k9-punsj-frontend) som faktisk trigger workflowene.
 
 ## Arbeidsflyt og deploy

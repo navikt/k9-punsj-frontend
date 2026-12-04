@@ -91,6 +91,10 @@ Kort logg over merkbare repo-endringer og oppsettendringer.
 
 ### Migrering fra Cypress til Playwright og komponenttester
 
+#### Oppfølgingsliste (2026-12-04)
+
+- Dokumenterte rettede funn med regresjonsdekning, samt gjenstående funn, usikkerhet, mulige rettinger og nødvendige regresjonstester i [oppfølgingslisten](test-migration-findings.md).
+
 #### 2026-12-03 — Testet feil ved manuell PSB-opprettelse
 
 - En Playwright-reise kontrollerer HTTP 500, feilmelding og at mislykket opprettelse ikke åpner eller lagrer et søknadsskjema.
