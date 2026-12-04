@@ -1,4 +1,4 @@
-import { expect, test, type Page, type Response } from '@playwright/test';
+import { expect, test, type Page, type Request, type Response } from '@playwright/test';
 
 import journalpostFixture from '../../src/mocks/fixtures/jpPILS301.json' with { type: 'json' };
 import olpSoknad from '../../src/mocks/fixtures/olp/olpSoknad.json' with { type: 'json' };
@@ -44,6 +44,8 @@ type Scenario = {
     initialApplication: Application;
     rejectValidation: boolean;
 };
+
+type OlpTestWindow = Window & { __olpDraftAtSubmit?: Application };
 
 const journalpost = journalpostFixture;
 
@@ -335,11 +337,7 @@ const installScenarioHandlers = async (page: Page, scenario: Scenario) => {
                             { status: 400 },
                         );
                     }
-                    const receipt = buildK9Receipt(incoming, savedApplication.journalposter);
-                    savedApplication = {
-                        ...incoming,
-                        k9saksnummer: null,
-                    };
+                    const receipt = buildK9Receipt(incoming, incoming.journalposter);
                     return msw.HttpResponse.json(receipt, { status: 202 });
                 }),
                 msw.http.post(paths.send, async ({ request }) => {
@@ -357,10 +355,11 @@ const installScenarioHandlers = async (page: Page, scenario: Scenario) => {
                     ) {
                         return msw.HttpResponse.json({ feil: 'Lagret søknad finnes ikke' }, { status: 404 });
                     }
-                    return msw.HttpResponse.json(
-                        buildK9Receipt(savedApplication, savedApplication.journalposter),
-                        { status: 202 },
-                    );
+                    const draftAtSubmit = structuredClone(savedApplication);
+                    (window as OlpTestWindow).__olpDraftAtSubmit = draftAtSubmit;
+                    return msw.HttpResponse.json(buildK9Receipt(draftAtSubmit, draftAtSubmit.journalposter), {
+                        status: 202,
+                    });
                 }),
             );
         },
@@ -675,17 +674,98 @@ test('lagrer, validerer og sender OLP-søknaden etter bekreftelse', async ({ pag
     await expect(confirmation).toBeVisible();
     expectNoSend(requests);
 
+    const finalSaveRequests = new Set<Request>();
+    const finalSaveResponseOrders = new Map<Request, number>();
+    let confirming = false;
+    let eventOrder = 0;
+    let submitRequestOrder = 0;
+    page.on('request', (request) => {
+        const path = new URL(request.url()).pathname;
+        if (confirming && request.method() === 'PUT' && path === ApiPath.OLP_SOKNAD_UPDATE) {
+            finalSaveRequests.add(request);
+        }
+        if (request.method() === 'POST' && path === ApiPath.OLP_SOKNAD_SUBMIT) {
+            submitRequestOrder = ++eventOrder;
+            confirming = false;
+        }
+    });
+    page.on('response', (response) => {
+        if (finalSaveRequests.has(response.request())) {
+            finalSaveResponseOrders.set(response.request(), ++eventOrder);
+        }
+    });
+    const finalSaveResponsePromise = page.waitForResponse((response) =>
+        finalSaveRequests.has(response.request()),
+    );
     const sendResponsePromise = page.waitForResponse((response) =>
         isApiResponse(response, 'POST', ApiPath.OLP_SOKNAD_SUBMIT),
     );
+    confirming = true;
     await confirmation.getByRole('button', { name: 'Send inn', exact: true }).click();
+    const finalSaveResponse = await expectResponse(finalSaveResponsePromise, 200);
+    const finalSaveDraft = finalSaveResponse.request().postDataJSON() as Application;
+    expect(finalSaveDraft).toMatchObject({
+        soeknadId: SUCCESS_SØKNAD_ID,
+        soekerId: SØKER_ID,
+        barn: { norskIdent: BARN_ID },
+        journalposter: [JOURNALPOST_ID],
+        mottattDato: MOTTAKELSESDATO,
+        klokkeslett: KLOKKESLETT,
+        kurs: {
+            kursHolder: { holder: KURSHOLDER, institusjonsUuid: INSTITUSJON_UUID },
+            kursperioder: [{ periode: { fom: KURS_FOM, tom: KURS_TOM } }],
+        },
+    });
+    expect(expectedStoredDto(finalSaveDraft)).toEqual(expectedStoredDto(validationDraft));
+    expect(await finalSaveResponse.json()).toEqual(finalSaveDraft);
     const sendResponse = await expectResponse(sendResponsePromise, 202);
+    const trackedFinalSaves = [...finalSaveRequests];
+    expect(trackedFinalSaves[trackedFinalSaves.length - 1]).toBe(finalSaveResponse.request());
+    const finalSaveResponseOrder = finalSaveResponseOrders.get(finalSaveResponse.request());
+    expect(finalSaveResponseOrder).toBeDefined();
+    expect(submitRequestOrder).toBeGreaterThan(finalSaveResponseOrder ?? 0);
     expect(sendResponse.request().headers()['x-nav-norskident']).toBe(SØKER_ID);
     expect(sendResponse.request().postDataJSON()).toEqual({
         norskIdent: SØKER_ID,
         soeknadId: SUCCESS_SØKNAD_ID,
     });
-    expect(await sendResponse.json()).toEqual(validationReceipt);
+    const storedDraftAtSubmit = await page.evaluate(() => (window as OlpTestWindow).__olpDraftAtSubmit);
+    expect(storedDraftAtSubmit).toEqual(expectedStoredDto(finalSaveDraft));
+    expect(storedDraftAtSubmit).toMatchObject({
+        soeknadId: SUCCESS_SØKNAD_ID,
+        soekerId: SØKER_ID,
+        barn: { norskIdent: BARN_ID },
+        journalposter: [JOURNALPOST_ID],
+        kurs: {
+            kursHolder: { holder: KURSHOLDER, institusjonsUuid: INSTITUSJON_UUID },
+            kursperioder: [{ periode: { fom: KURS_FOM, tom: KURS_TOM } }],
+        },
+    });
+    const sendReceipt = await sendResponse.json();
+    expect(sendReceipt).toEqual(validationReceipt);
+    if (!storedDraftAtSubmit) throw new Error('Lagret OLP-utkast ved innsending mangler.');
+    const course = storedDraftAtSubmit.kurs as {
+        kursHolder: { holder: string; institusjonsUuid: string };
+        kursperioder: { periode: Period }[];
+    };
+    const periods = course.kursperioder.map(({ periode }) => `${periode.fom}/${periode.tom}`);
+    expect(sendReceipt).toMatchObject({
+        søknadId: storedDraftAtSubmit.soeknadId,
+        mottattDato: `${storedDraftAtSubmit.mottattDato}T${storedDraftAtSubmit.klokkeslett}:00+01:00`,
+        søker: { norskIdentitetsnummer: storedDraftAtSubmit.soekerId },
+        ytelse: {
+            barn: { norskIdentitetsnummer: storedDraftAtSubmit.barn?.norskIdent },
+            søknadsperiode: periods,
+            kurs: {
+                kursholder: {
+                    navn: course.kursHolder.holder,
+                    institusjonsidentifikator: course.kursHolder.institusjonsUuid,
+                },
+                kursperioder: periods,
+            },
+        },
+        journalposter: storedDraftAtSubmit.journalposter.map((journalpostId) => ({ journalpostId })),
+    });
     await expect(page.getByText(/^Opplysningene er sendt til behandling\./)).toBeVisible();
     await expect(page.getByText(KURSHOLDER, { exact: true }).first()).toBeVisible();
     await expect(page.getByRole('button', { name: 'Tilbake til LOS', exact: true })).toBeVisible();
