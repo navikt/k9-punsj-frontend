@@ -91,6 +91,10 @@ Kort logg over merkbare repo-endringer og oppsettendringer.
 
 ### Migrering fra Cypress til Playwright og komponenttester
 
+#### 2026-12-04 — Praktisk Playwright-veiledning
+
+- Erstattet migreringshistorikken i `e2e/README.md` med en aktuell guide for kjøring, testmønstre, CI og feilsøking. Den genererte Storybook-rapporten ignoreres av Git; CI beholder opplasting av rapporten.
+
 #### 2026-12-04 — Flyttet gjentatte kopieringsvilkår til komponenttester
 
 - Komponenttester dekker alle sju dokumentvalg for behandlet journalpost. Playwright beholder oppstart og fire representative varianter; ingen test utfører kopiering.
