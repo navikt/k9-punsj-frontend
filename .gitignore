@@ -39,6 +39,7 @@ node_modules_bak
 !.yarn/versions
 storybook-static
 *storybook.log
+/storybook-junit.xml
 .playwright-cli/
 playwright-report/
 test-results/
