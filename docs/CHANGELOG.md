@@ -91,6 +91,10 @@ Kort logg over merkbare repo-endringer og oppsettendringer.
 
 ### Migrering fra Cypress til Playwright og komponenttester
 
+#### 2026-12-04 — Kontrollerte lagrede verdier ved videreføring
+
+- OLP-, PLS- og PSB-reisene kontrollerer at lagrede kurs- og søknadsperioder vises etter henting, uten å skrive til søknaden.
+
 #### 2026-12-04 — Testet venting og lukking i brevmodalen
 
 - Komponenttester dekker venting og lukking, feil med nytt forsøk, avbrytelse og retur til LOS.
