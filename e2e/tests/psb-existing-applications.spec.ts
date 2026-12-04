@@ -275,6 +275,15 @@ test('viser eksisterende PSB-søknader, avbryter og fortsetter på en kompatibel
     );
     await expect(page.getByTestId('PSBPunchForm')).toBeVisible();
     await expect(page.getByTestId('mottattDato')).toHaveValue(MOTTAKELSESDATO);
+    const period = compatible.soeknadsperiode[0];
+    const applicationPeriods = page.getByTestId('søknadsperioder');
+    const startDate = applicationPeriods.getByLabel('Fra og med', { exact: true });
+    const endDate = applicationPeriods.getByLabel('Til og med', { exact: true });
+    await expect(startDate).toBeVisible();
+    await expect(startDate).toHaveValue(period.fom.split('-').reverse().join('.'));
+    await expect(endDate).toBeVisible();
+    await expect(endDate).toHaveValue(period.tom.split('-').reverse().join('.'));
+    expect(requests.filter(({ method, path }) => method === 'PUT' && path === ApiPath.PSB_SOKNAD_UPDATE)).toEqual([]);
     expect(requests.filter(({ method, path }) => method === 'POST' && path === ApiPath.PSB_SOKNAD_CREATE)).toEqual([]);
     expectNoListStageWrites(requests);
 });

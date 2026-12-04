@@ -48,6 +48,7 @@ const observeApplicationRequests = (page: Page) => {
     const trackedPaths = new Set([
         ApiPath.PLS_EKSISTERENDE_SOKNADER_FIND,
         ApiPath.PLS_SOKNAD_CREATE,
+        ApiPath.PLS_SOKNAD_UPDATE,
         ApiPath.PLS_SOKNAD_VALIDER,
         ApiPath.PLS_SOKNAD_SUBMIT,
     ]);
@@ -362,6 +363,15 @@ test('viser eksisterende PLS-søknader, avbryter og fortsetter på en kompatibel
     expect(new URL(applicationResponse.url()).pathname).toBe(applicationPath(compatible.soeknadId));
     expect(await applicationResponse.json()).toEqual(compatible);
     await expectVisibleForm(page, compatible.soeknadId);
+    const period = compatible.soeknadsperiode[0];
+    const applicationPeriods = page.getByTestId('søknadsperioder');
+    const startDate = applicationPeriods.getByLabel('Fra og med', { exact: true });
+    const endDate = applicationPeriods.getByLabel('Til og med', { exact: true });
+    await expect(startDate).toBeVisible();
+    await expect(startDate).toHaveValue(period.fom.split('-').reverse().join('.'));
+    await expect(endDate).toBeVisible();
+    await expect(endDate).toHaveValue(period.tom.split('-').reverse().join('.'));
+    expect(requests.filter(({ method, path }) => method === 'PUT' && path === ApiPath.PLS_SOKNAD_UPDATE)).toEqual([]);
     expect(requests.filter(({ method, path }) => method === 'POST' && path === ApiPath.PLS_SOKNAD_CREATE)).toEqual(
         [],
     );

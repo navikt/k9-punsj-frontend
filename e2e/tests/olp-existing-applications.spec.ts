@@ -144,7 +144,7 @@ const createExistingApplication = (
     journalpostId: string,
     caseId = SAK_ID,
     childId = BARN_ID,
-): Application => ({
+): Application & { kurs: typeof olpSoknad.kurs } => ({
     ...olpSoknad,
     soeknadId: applicationId,
     soekerId: SØKER_ID,
@@ -480,6 +480,19 @@ test('viser OLP-søknader, avbryter videreføring og åpner valgt søknad', asyn
     await page.getByRole('dialog').getByRole('button', { name: 'Fortsett', exact: true }).click();
     await expectApplicationResponse(formResponsePromise, compatible);
     await expectVisibleForm(page, compatible);
+    const course = page.getByRole('heading', { name: 'Søknadsperiode og institusjon' }).locator('..');
+    const institution = course.getByRole('combobox', {
+        name: 'På hvilken helseinstitusjon eller kompetansesenter foregår opplæringen?',
+    });
+    const startDate = course.getByLabel('Fra og med', { exact: true });
+    const endDate = course.getByLabel('Til og med', { exact: true });
+    const period = compatible.kurs.kursperioder[0].periode;
+    await expect(institution).toBeVisible();
+    await expect(institution.locator('../..').getByText(compatible.kurs.kursHolder.holder, { exact: true })).toBeVisible();
+    await expect(startDate).toBeVisible();
+    await expect(startDate).toHaveValue(period.fom.split('-').reverse().join('.'));
+    await expect(endDate).toBeVisible();
+    await expect(endDate).toHaveValue(period.tom.split('-').reverse().join('.'));
     expect(requests.filter(({ method, path }) => method === 'GET' && path === applicationPath(compatible.soeknadId))).toHaveLength(
         1,
     );
