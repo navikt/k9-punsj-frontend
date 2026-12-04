@@ -18,7 +18,13 @@ import VentLukkBrevModal from 'app/fordeling/Komponenter/VentLukkBrevModal';
 import SendBrevBehandletJp from 'app/brev-behandlet-journalpost/SendBrevBehandletJp';
 import SendBrevPåFagsak from 'app/brev-fagsak/SendBrevPåFagsak';
 import SendBrevIAvsluttetSak from 'app/send-brev-i-avsluttetSak/SendBrevIAvsluttetSak';
+import { redirectToLos } from 'app/utils/envUtils';
 import { renderWithIntl } from '../../testUtils';
+
+vi.mock('app/utils/envUtils', async (importOriginal) => {
+    const original = await importOriginal<typeof import('app/utils/envUtils')>();
+    return { ...original, redirectToLos: vi.fn(original.redirectToLos) };
+});
 
 const TEST_IDENT = '08438323288';
 const AKTØR_ID = '81549300';
@@ -27,6 +33,8 @@ const JOURNALPOST_ID = '920001';
 const MAL = 'GENERELT_FRITEKSTBREV';
 const TEST_TITTEL = 'Eksempel på tittel';
 const TEST_INNHOLD = 'Eksempel på brevtekst';
+const holdPath = ApiPath.JOURNALPOST_SETT_PAA_VENT.replace('{journalpostId}', JOURNALPOST_ID);
+const closePath = ApiPath.JOURNALPOST_LUKK_OPPGAVE.replace('{journalpostId}', JOURNALPOST_ID);
 
 const brevmaler = {
     [MAL]: {
@@ -56,6 +64,8 @@ type RecordedRequest = { url: string; init?: RequestInit; body?: Record<string, 
 let requests: RecordedRequest[];
 let sendReplies: Response[];
 let fagsakReplies: Array<Response | Promise<Response>>;
+let holdReplies: Response[];
+let closeReplies: Response[];
 const dialogRoots: HTMLDivElement[] = [];
 
 const commonFetch = async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -74,8 +84,10 @@ const commonFetch = async (input: RequestInfo | URL, init?: RequestInit) => {
     }
     if (url === ApiPath.BREV_BESTILL) return sendReplies.shift() ?? new Response(null, { status: 200 });
     if (url === ApiPath.JOURNALPOST_MOTTAK) return response({ saksnummer: 'RES-12345' });
-    if (url === ApiPath.JOURNALPOST_SETT_PAA_VENT.replace('{journalpostId}', JOURNALPOST_ID)) {
-        return response({ sattPåVent: true });
+    if (url === holdPath) return holdReplies.shift() ?? response({ sattPåVent: true });
+    if (url === closePath) {
+        const reply = closeReplies.shift();
+        if (reply) return reply;
     }
 
     throw new Error(`Uventet API-kall: ${url}`);
@@ -142,14 +154,158 @@ beforeEach(() => {
     requests = [];
     sendReplies = [new Response(null, { status: 200 })];
     fagsakReplies = [];
+    holdReplies = [];
+    closeReplies = [];
     vi.stubGlobal('fetch', commonFetch);
 });
 
 afterEach(() => {
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
+    vi.mocked(redirectToLos).mockReset();
     dialogRoots.splice(0).forEach((root) => root.remove());
     vi.useRealTimers();
+});
+
+const renderVentLukk = () => {
+    const onClose = vi.fn();
+    renderWithStore(
+        <VentLukkBrevModal open onClose={onClose} />,
+        {
+            felles: { journalpost: journalpost() },
+            fordelingState: { dokumenttype: FordelingDokumenttype.PLEIEPENGER },
+            identState: { søkerId: TEST_IDENT },
+        },
+        `/journalpost/${JOURNALPOST_ID}/`,
+        true,
+    );
+    return { onClose, user: userEvent.setup() };
+};
+
+const expectTaskRequests = (path: string, count: number, body?: object) => {
+    const calls = requests.filter((request) => request.url === path);
+    expect(calls).toHaveLength(count);
+    for (const call of calls) {
+        expect(call.init).toMatchObject({
+            method: 'post',
+            credentials: 'include',
+            headers: { 'Content-Type': 'application/json' },
+        });
+        expect(call.body).toEqual(body);
+        expect(call.init?.body).toBe(body === undefined ? undefined : JSON.stringify(body));
+    }
+};
+
+describe('vent og lukk i brevmodal', () => {
+    beforeEach(() => {
+        vi.mocked(redirectToLos).mockImplementation(() => {});
+    });
+
+    it('setter oppgaven på vent til datoen tre uker senere og går til LOS ved valg', async () => {
+        vi.setSystemTime(new Date(2026, 11, 20, 12));
+        const { user } = renderVentLukk();
+        const original = screen.getByRole('dialog', { name: 'Sett på vent eller lukk oppgave' });
+        await user.click(within(original).getByRole('button', { name: 'Sett på vent' }));
+
+        const success = await screen.findByRole('dialog', { name: 'Oppgave satt på vent' });
+        expect(
+            within(success).getByText('Oppgaven er satt på vent til 10.01.2027. Du blir nå tatt tilbake til oppgavekøen i LOS.'),
+        ).toBeVisible();
+        expect(screen.queryByRole('dialog', { name: 'Sett på vent eller lukk oppgave' })).not.toBeInTheDocument();
+        expectTaskRequests(holdPath, 1);
+        expectTaskRequests(closePath, 0);
+        expectTaskRequests(ApiPath.BREV_BESTILL, 0);
+        expect(redirectToLos).not.toHaveBeenCalled();
+        await user.click(within(success).getByRole('button', { name: 'Gå til LOS' }));
+        expect(redirectToLos).toHaveBeenCalledOnce();
+    });
+
+    it('viser ventefeil og setter på vent etter nytt klikk', async () => {
+        holdReplies = [response({ message: 'Backendfeil' }, 500), response({ sattPåVent: true })];
+        const { user } = renderVentLukk();
+        const original = screen.getByRole('dialog', { name: 'Sett på vent eller lukk oppgave' });
+        await user.click(within(original).getByRole('button', { name: 'Sett på vent' }));
+        expect(await within(original).findByText('Noe gikk galt.')).toBeVisible();
+        expect(
+            within(original).getByRole('checkbox', { name: 'Send brev til søker, arbeidsgiver eller tredjepart' }),
+        ).toBeEnabled();
+        expect(within(original).getByRole('button', { name: 'Lukk oppgave' })).toBeEnabled();
+        expect(screen.queryByRole('dialog', { name: 'Oppgave satt på vent' })).not.toBeInTheDocument();
+        expect(redirectToLos).not.toHaveBeenCalled();
+        expectTaskRequests(holdPath, 1);
+
+        await user.click(within(original).getByRole('button', { name: 'Sett på vent' }));
+        expect(await screen.findByRole('dialog', { name: 'Oppgave satt på vent' })).toBeVisible();
+        expectTaskRequests(holdPath, 2);
+        expectTaskRequests(closePath, 0);
+        expectTaskRequests(ApiPath.BREV_BESTILL, 0);
+        expect(redirectToLos).not.toHaveBeenCalled();
+    });
+
+    it('avbryter lukking og viser den opprinnelige modalvisningen uten skrivekall', async () => {
+        const { user } = renderVentLukk();
+        const original = screen.getByRole('dialog', { name: 'Sett på vent eller lukk oppgave' });
+        await user.click(within(original).getByRole('button', { name: 'Lukk oppgave' }));
+        const confirmation = screen.getByRole('dialog', { name: 'Lukk oppgave' });
+        expect(within(confirmation).getByText('Er du sikker du vil lukke oppgaven?')).toBeVisible();
+        expectTaskRequests(holdPath, 0);
+        expectTaskRequests(closePath, 0);
+        expectTaskRequests(ApiPath.BREV_BESTILL, 0);
+        expect(redirectToLos).not.toHaveBeenCalled();
+        await user.click(within(confirmation).getByRole('button', { name: 'Avbryt' }));
+        const restored = screen.getByRole('dialog', { name: 'Sett på vent eller lukk oppgave' });
+        expect(within(restored).getByRole('button', { name: 'Sett på vent' })).toBeVisible();
+        expect(
+            within(restored).getByRole('checkbox', { name: 'Send brev til søker, arbeidsgiver eller tredjepart' }),
+        ).toBeVisible();
+        expectTaskRequests(holdPath, 0);
+        expectTaskRequests(closePath, 0);
+        expectTaskRequests(ApiPath.BREV_BESTILL, 0);
+        expect(redirectToLos).not.toHaveBeenCalled();
+    });
+
+    it('viser lukkefeil og lukker med samme innhold etter nytt klikk', async () => {
+        closeReplies = [response({ message: 'Backendfeil' }, 500), new Response(null, { status: 200 })];
+        const { user } = renderVentLukk();
+        await user.click(
+            within(screen.getByRole('dialog', { name: 'Sett på vent eller lukk oppgave' })).getByRole('button', {
+                name: 'Lukk oppgave',
+            }),
+        );
+        const confirmation = screen.getByRole('dialog', { name: 'Lukk oppgave' });
+        expectTaskRequests(closePath, 0);
+        await user.click(within(confirmation).getByRole('button', { name: 'Ja, lukk oppgave' }));
+        expect(await within(confirmation).findByText('Noe gikk galt.')).toBeVisible();
+        expect(within(confirmation).getByText('Er du sikker du vil lukke oppgaven?')).toBeVisible();
+        expect(within(confirmation).getByRole('button', { name: 'Ja, lukk oppgave' })).toBeEnabled();
+        expect(within(confirmation).queryByText(/Oppgaven er lukket/)).not.toBeInTheDocument();
+        expect(redirectToLos).not.toHaveBeenCalled();
+        const body = { norskIdent: TEST_IDENT, sak: { fagsakId: FAGSAK_ID, sakstype: 'FAGSAK' } };
+        expectTaskRequests(closePath, 1, body);
+
+        await user.click(within(confirmation).getByRole('button', { name: 'Ja, lukk oppgave' }));
+        const successMessage = await screen.findByText('Oppgaven er lukket. Du blir nå tatt tilbake til oppgavekøen i LOS.');
+        const success = screen.getByRole('dialog', { name: 'Lukk oppgave' });
+        expect(successMessage).toBeVisible();
+        expect(within(success).queryByRole('button', { name: 'Ja, lukk oppgave' })).not.toBeInTheDocument();
+        expectTaskRequests(closePath, 2, body);
+        expectTaskRequests(holdPath, 0);
+        expectTaskRequests(ApiPath.BREV_BESTILL, 0);
+        expect(redirectToLos).not.toHaveBeenCalled();
+        await user.click(within(success).getByRole('button', { name: 'Gå til LOS.' }));
+        expect(redirectToLos).toHaveBeenCalledOnce();
+    });
+
+    it('kaller onClose fra lukkeknappen uten skrivekall eller redirect', async () => {
+        const { user, onClose } = renderVentLukk();
+        const original = screen.getByRole('dialog', { name: 'Sett på vent eller lukk oppgave' });
+        await user.click(within(original).getByRole('button', { name: 'Lukk' }));
+        expect(onClose).toHaveBeenCalledOnce();
+        expectTaskRequests(holdPath, 0);
+        expectTaskRequests(closePath, 0);
+        expectTaskRequests(ApiPath.BREV_BESTILL, 0);
+        expect(redirectToLos).not.toHaveBeenCalled();
+    });
 });
 
 describe('brevtilkoblinger', () => {
