@@ -2,6 +2,11 @@
 
 Kort logg over merkbare repo-endringer og oppsettendringer.
 
+### Ukentlig pakkevedlikehold (2026-12-08)
+
+- Oppdaterte 19 kvalifiserte direkte pakker i root og `server`, samordnet Storybook 10.6.10 og regenererte MSW-workeren.
+- Fjernet fem audit-funn med oppdateringer i `cross-spawn`, `minimatch` og `tar`. Resterende `tar`-funn krever en versjon som ikke fungerer med `node-gyp` 13.1.0. Storybook-funnene venter på en 11.x-versjon utenfor nedkjølingstiden, og Faro ble stående på 2.12.1 fordi `@nais/apm` låser den versjonen.
+
 ### Migrering fra Cypress til Playwright og komponenttester (2026-12-04)
 
 #### Testoppsett

@@ -89,11 +89,10 @@ export const OLPSoknadKvittering: React.FunctionComponent<IOwnProps> = ({ kvitte
     const visBegrunnelseForInnsending =
         sjekkPropertyEksistererOgIkkeErNull('begrunnelseForInnsending', kvittering) &&
         kvittering?.begrunnelseForInnsending.tekst;
-    const visOpplysningerOmSoknad = sjekkPropertyEksistererOgIkkeErNull('mottattDato', ytelse);
+    const visOpplysningerOmSoknad = sjekkPropertyEksistererOgIkkeErNull('mottattDato', kvittering);
     const visFerie = sjekkHvisPerioderEksisterer('lovbestemtFerie', ytelse) && Object.keys(skalHaferieListe).length > 0;
     const visFerieSomSkalSLettes =
         sjekkHvisPerioderEksisterer('lovbestemtFerie', ytelse) && Object.keys(skalIkkeHaFerieListe).length > 0;
-    const visOpplysningerOmSoker = ytelse.omsorg?.relasjonTilBarnet !== null;
     const visArbeidsforhold =
         sjekkPropertyEksistererOgIkkeErNull('arbeidstakerList', ytelse.arbeidstid) &&
         ytelse.arbeidstid?.arbeidstakerList.length > 0;
@@ -229,14 +228,14 @@ export const OLPSoknadKvittering: React.FunctionComponent<IOwnProps> = ({ kvitte
                 </div>
             )}
 
-            {visOpplysningerOmSoker && (
+            {ytelse.omsorg.relasjonTilBarnet !== null && (
                 <div>
                     <h3>{intlHelper(intl, PunchFormPaneler.OPPLYSINGER_OM_SOKER)}</h3>
                     <hr className={classNames('linje')} />
                     <p>
                         <b>{`${intlHelper(intl, 'skjema.relasjontilbarnet')}: `}</b>
                         {ytelse.omsorg.relasjonTilBarnet === 'ANNET'
-                            ? `${ytelse.omsorg.beskrivelseAvOmsorgsrollen}`
+                            ? `${ytelse.omsorg.beskrivelseAvOmsorgsrollen ?? ''}`
                             : `${
                                   ytelse.omsorg.relasjonTilBarnet.charAt(0) +
                                   ytelse.omsorg.relasjonTilBarnet.slice(1).toLowerCase()
