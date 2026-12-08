@@ -2,6 +2,11 @@
 
 Kort logg over merkbare repo-endringer og oppsettendringer.
 
+### Ukentlig pakkevedlikehold (2026-12-08)
+
+- Oppdaterte 19 kvalifiserte direkte pakker i root og `server`, samordnet Storybook 10.6.10 og regenererte MSW-workeren.
+- Fjernet fem audit-funn med oppdateringer i `cross-spawn`, `minimatch` og `tar`. Resterende `tar`-funn krever en versjon som ikke fungerer med `node-gyp` 13.1.0. Storybook-funnene venter på en 11.x-versjon utenfor nedkjølingstiden, og Faro ble stående på 2.12.1 fordi `@nais/apm` låser den versjonen.
+
 ### Oppdatert test- og CSS-lintverktøy (2026-12-02)
 
 - Oppdaterte jest-dom til 8.0.0, jsdom til 31.0.1 og Stylelint til 18.1.0 med standard config 41.1.0. Stylelint ser fortsatt etter ugyldige preludes, men hopper over Tailwind `@apply`.
@@ -14,6 +19,10 @@ Kort logg over merkbare repo-endringer og oppsettendringer.
 - Oppdaterte kvalifiserte patch- og minorversjoner i root og `server`, inkludert samordnede Aksel- og Storybook-pakker, og regenererte MSW-workeren.
 - Fjernet fem audit-funn med oppdateringer i `glob`, `minimatch` og `ws`. `tar`-funn gjenstår på grunn av nedkjølingstid eller krav om en ny majorversjon. Resterende `glob`- og `minimatch`-funn går både via Storybook sin låste docgen-avhengighet og `make-fetch-happen` → `cacache`; Faro ble utsatt fordi `@nais/apm` låser versjon 2.12.1.
 - Utsatte `cross-spawn@7.1.0` fordi den sju dager lange nedkjølingstiden ikke var over. Den kritiske sårbarheten gjelder kjøring av batchfiler på Windows. Vi bruker macOS til lokal utvikling og Linux i CI og produksjon.
+
+### Modia-lenke med kode i prod (2026-12-02)
+
+- Fjernet miljøvariabelen `MODIA_SOK_FNR_CODE_ENABLED`. Punsj henter nå alltid kode fra modiacontextholder, også i prod.
 
 ### Rettet outbound-regler uten namespace i dev (2026-12-01)
 

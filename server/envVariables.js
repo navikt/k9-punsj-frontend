@@ -39,8 +39,4 @@ export const envVariables = () => [
         key: 'PSB_TILLAT_BARN_MED_FAGSAK_VIDERE',
         value: process.env.PSB_TILLAT_BARN_MED_FAGSAK_VIDERE,
     },
-    {
-        key: 'MODIA_SOK_FNR_CODE_ENABLED',
-        value: process.env.MODIA_SOK_FNR_CODE_ENABLED,
-    },
 ];

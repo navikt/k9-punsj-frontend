@@ -58,39 +58,17 @@ describe('JournalpostPanel', () => {
     const fetchMock = vi.fn();
     let fane: ReturnType<typeof lagFane>;
 
-    const opprinneligeAppSettings = window.appSettings;
-
     beforeEach(() => {
         vi.stubGlobal('fetch', fetchMock);
         fane = lagFane();
         vi.spyOn(window, 'open').mockReturnValue(fane as unknown as Window);
-        window.appSettings = { ...opprinneligeAppSettings, MODIA_SOK_FNR_CODE_ENABLED: 'true' };
     });
 
     afterEach(() => {
         fetchMock.mockReset();
         vi.restoreAllMocks();
         vi.unstubAllGlobals();
-        window.appSettings = opprinneligeAppSettings;
     });
-
-    it.each([['false'], [undefined]])(
-        'viser advarselen uten å hente kode når MODIA_SOK_FNR_CODE_ENABLED er %s',
-        async (verdi) => {
-            window.appSettings = { ...opprinneligeAppSettings, MODIA_SOK_FNR_CODE_ENABLED: verdi };
-            const user = userEvent.setup();
-            renderPanel();
-
-            await user.click(screen.getByRole('button', { name: /Se dialog i Modia/ }));
-
-            const dialog = await screen.findByRole('dialog', { name: 'Modia kan vise feil person' });
-            const gåTilModia = within(dialog).getByRole('button', { name: 'Gå til Modia' });
-            expect(gåTilModia).toHaveAttribute('href', modiaBaseUrl);
-            expect(gåTilModia).toHaveAttribute('target', '_blank');
-            expect(fetchMock).not.toHaveBeenCalled();
-            expect(window.open).not.toHaveBeenCalled();
-        },
-    );
 
     it('åpner Modia i ny fane med engangskode uten fnr i URL-en', async () => {
         fetchMock.mockResolvedValue({ ok: true, status: 200, json: async () => ({ fnr, code: fnrCode }) });
