@@ -205,6 +205,7 @@ interface FormChangeObserverProps {
 const FormChangeObserver = ({ hasSubmitted, oppdaterKorrigering, validerKorrigering }: FormChangeObserverProps) => {
     const { values } = useFormikContext<KorrigeringAvInntektsmeldingFormValues>();
     const hasMounted = useRef(false);
+    const previousValues = useRef(values);
 
     useEffect(() => {
         if (!hasMounted.current) {
@@ -212,6 +213,11 @@ const FormChangeObserver = ({ hasSubmitted, oppdaterKorrigering, validerKorriger
             return;
         }
 
+        if (previousValues.current === values) {
+            return;
+        }
+
+        previousValues.current = values;
         oppdaterKorrigering(values);
 
         if (hasSubmitted) {

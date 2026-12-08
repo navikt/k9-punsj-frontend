@@ -7,6 +7,30 @@ Kort logg over merkbare repo-endringer og oppsettendringer.
 - Oppdaterte 19 kvalifiserte direkte pakker i root og `server`, samordnet Storybook 10.6.10 og regenererte MSW-workeren.
 - Fjernet fem audit-funn med oppdateringer i `cross-spawn`, `minimatch` og `tar`. Resterende `tar`-funn krever en versjon som ikke fungerer med `node-gyp` 13.1.0. Storybook-funnene venter på en 11.x-versjon utenfor nedkjølingstiden, og Faro ble stående på 2.12.1 fordi `@nais/apm` låser den versjonen.
 
+### Migrering fra Cypress til Playwright og komponenttester (2026-12-04)
+
+#### Testoppsett
+
+- Cypress-testene, verktøyene og avhengighetene er fjernet. Playwright kjører nettleserflyter i Chromium for journalpost, Fordeling, søknader og brev; Vitest dekker komponenter og regler, mens Storybook viser visuelle tilstander og kjører interaksjonstester.
+- Delte fixtures kombineres med isolert MSW-oppsett per nettlesertest. I testmodus avviser MSW ubehandlede `/api/`-kall, med unntak for GET og HEAD på den lokale mock-PDF-ruten.
+- Testene verifiserer frontend mot mocker, ikke backendkontrakter eller faktisk persistens. Appen kan fange nettverksfeil, så testene må kontrollere synlig resultat.
+
+#### CI
+
+- PR- og produksjonsworkflowene bruker samme Playwright-kjøring med to shards og en felles Playwright-sjekk som krever at begge lykkes; rapporter og spor lastes opp som artifacts. Storybook-bygging og interaksjonstester inngår i PR-kontroller, ikke produksjonsworkflowen.
+
+#### Produksjonsrettinger
+
+- PSB-autosave beholder ulagrede redigeringer ved feil og hindrer gamle svar i å overskrive nyere klienttilstand.
+- Validering bruker søkerens identitet i OMPAO, OMPMA, OMPKS og PLS; OLP-oppretting sender også barnets identitet.
+- Fordeling sperrer handlinger når identiteten til søker nummer to mangler eller er ugyldig. Første gyldige innsending av Korrigering IM sender én validering.
+- OMPMA-validering tar med tidligere journalposter og gjeldende journalpost én gang. PLS viser mappede backendfeil eller en generell melding; journalpostlasting og brevforhåndsvisning viser generelle feilmeldinger når mer presis informasjon mangler.
+
+#### Avgrensninger
+
+- Ved feil i PSB-listesøk kan manuell oppretting fortsatt være tilgjengelig.
+- Se [Playwright-veiledningen](../e2e/README.md) for praktisk oppsett og [oppfølgingslisten](test-migration-findings.md) for gjenstående funn og testbehov.
+
 ### Oppdatert test- og CSS-lintverktøy (2026-12-02)
 
 - Oppdaterte jest-dom til 8.0.0, jsdom til 31.0.1 og Stylelint til 18.1.0 med standard config 41.1.0. Stylelint ser fortsatt etter ugyldige preludes, men hopper over Tailwind `@apply`.
