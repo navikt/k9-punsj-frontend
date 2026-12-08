@@ -42,7 +42,7 @@ export interface Arbeidstid {
     frilanserArbeidstidInfo: null | {
         perioder: IOLPSoknadKvitteringArbeidstidInfo;
     };
-    selvstendigNæringsdrivendeArbeidstidInfo: SelvstendigNæringsdrivendeArbeidstidInfo;
+    selvstendigNæringsdrivendeArbeidstidInfo: null | SelvstendigNæringsdrivendeArbeidstidInfo;
 }
 
 export interface ArbeidstakerList {
@@ -84,13 +84,13 @@ export interface Kursholder {
 }
 
 export interface Omsorg {
-    relasjonTilBarnet: string;
-    beskrivelseAvOmsorgsrollen: string;
+    relasjonTilBarnet: string | null;
+    beskrivelseAvOmsorgsrollen: string | null;
 }
 
 export interface OpptjeningAktivitet {
-    selvstendigNæringsdrivende: SelvstendigNaeringsdrivendeAktivitet[];
-    frilanser: FrilanserAktivitet;
+    selvstendigNæringsdrivende?: SelvstendigNaeringsdrivendeAktivitet[];
+    frilanser?: FrilanserAktivitet;
 }
 
 export interface Uttak {
