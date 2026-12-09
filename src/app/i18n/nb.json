@@ -54,6 +54,7 @@
     "periode.udefinert": "Ingen dato oppgitt",
     "startPage.tittel": "K9-punsj",
     "startPage.feil.journalpost": "Kunne ikke finne journalpost.",
+    "startPage.feil.ugyldigJournalpostId": "Journalpost-ID-en er ugyldig.",
     "startPage.feil.ingendokumenter": "Journalposten har ingen tilhørende dokumenter",
     "startPage.feil.ikketilgang": "Du har ikke tilgang til journalposten",
     "startPage.feil.internalServerError": "Noe gikk galt",
