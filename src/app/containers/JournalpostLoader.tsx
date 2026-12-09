@@ -18,9 +18,9 @@ interface Props {
     renderOnLoadComplete: () => React.ReactNode;
 }
 
-const renderErrorAlert = (messageId: string, testId?: string) => (
+const renderErrorAlert = (messageId: string, testId?: string, role?: 'alert') => (
     <div className="mt-6 mx-auto w-full max-w-3xl" data-testid={testId}>
-        <Alert size="small" variant="error">
+        <Alert role={role} size="small" variant="error">
             <FormattedMessage id={messageId} />
         </Alert>
     </div>
@@ -28,6 +28,7 @@ const renderErrorAlert = (messageId: string, testId?: string) => (
 
 const JournalpostLoader: React.FC<Props> = ({ renderOnLoadComplete }: Props) => {
     const { journalpostid } = useParams<{ journalpostid: string }>();
+    const gyldigJournalpostId = journalpostid && /^[0-9]+$/.test(journalpostid) ? journalpostid : undefined;
 
     const dispatch = useDispatch<Dispatch<any>>();
 
@@ -48,26 +49,29 @@ const JournalpostLoader: React.FC<Props> = ({ renderOnLoadComplete }: Props) => 
 
     const [pendinglukkDebuggJp, setPendinglukkDebuggJp] = useState(false);
     const [lukkDebuggJpStatus, setLukkDebuggJpStatus] = useState<number | undefined>(undefined);
-    const [ingenJp, setIngenJp] = useState(false);
 
     useEffect(() => {
-        if (!journalpost && journalpostid) {
-            getJournalpost(journalpostid);
+        if (gyldigJournalpostId && !journalpost) {
+            getJournalpost(gyldigJournalpostId);
         }
-    }, [journalpostid, journalpost]);
+    }, [gyldigJournalpostId, journalpost]);
 
     const handleLukkDebugg = () => {
-        if (journalpostid) {
-            setPendinglukkDebuggJp(true);
-            setLukkDebuggJpStatus(undefined);
-            lukkDebuggJp(journalpostid).then((status: number) => {
-                setPendinglukkDebuggJp(false);
-                setLukkDebuggJpStatus(status);
-            });
-        } else {
-            setIngenJp(true);
+        if (!gyldigJournalpostId) {
+            return;
         }
+
+        setPendinglukkDebuggJp(true);
+        setLukkDebuggJpStatus(undefined);
+        lukkDebuggJp(gyldigJournalpostId).then((status: number) => {
+            setPendinglukkDebuggJp(false);
+            setLukkDebuggJpStatus(status);
+        });
     };
+
+    if (!gyldigJournalpostId) {
+        return renderErrorAlert('startPage.feil.ugyldigJournalpostId', 'invalidJournalpostId', 'alert');
+    }
 
     if (isJournalpostLoading) {
         return (
@@ -92,8 +96,8 @@ const JournalpostLoader: React.FC<Props> = ({ renderOnLoadComplete }: Props) => 
     if (journalpostConflict && journalpostConflictError?.type === JournalpostConflictTyper.IKKE_STØTTET) {
         return (
             <ConflictErrorComponent
-                journalpostid={journalpostid || 'ukjent'}
-                ingenJp={ingenJp}
+                journalpostid={gyldigJournalpostId}
+                ingenJp={false}
                 pendingLukkDebuggJp={pendinglukkDebuggJp}
                 lukkDebuggJpStatus={lukkDebuggJpStatus}
                 handleLukkDebugg={handleLukkDebugg}
