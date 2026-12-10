@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 
 import { Alert, Button, TextField } from '@navikt/ds-react';
 import { FormattedMessage, useIntl } from 'react-intl';
@@ -17,6 +17,8 @@ import Fagsak from 'app/types/Fagsak';
 import intlHelper from 'app/utils/intlUtils';
 
 import { erYngreEnn18år } from 'app/utils/validationHelpers';
+import { personAvvikerFraJournalpost } from '../fordelingUtils';
+import BekreftAvvikendePerson from './BekreftAvvikendePerson';
 import GosysGjelderKategorier from './GoSysGjelderKategorier';
 
 interface Props {
@@ -83,9 +85,17 @@ const InnholdForDokumenttypeAnnet: React.FC<Props> = ({
         return undefined;
     }, [identState.søkerId, intl]);
 
+    const personAvviker = personAvvikerFraJournalpost(journalpost, identState.søkerId);
+    // Bekreftelsen gjelder bare identen som var valgt da den ble gitt.
+    const [bekreftetAvvikendeIdent, setBekreftetAvvikendeIdent] = useState<string | undefined>();
+    const avvikendePersonBekreftet = personAvviker && bekreftetAvvikendeIdent === identState.søkerId;
+
     const isSubmitDisabled = useMemo(
-        () => IdentRules.erUgyldigIdent(identState.søkerId) || !fordelingState.valgtGosysKategori,
-        [identState.søkerId, fordelingState.valgtGosysKategori],
+        () =>
+            IdentRules.erUgyldigIdent(identState.søkerId) ||
+            !fordelingState.valgtGosysKategori ||
+            (personAvviker && !avvikendePersonBekreftet),
+        [identState.søkerId, fordelingState.valgtGosysKategori, personAvviker, avvikendePersonBekreftet],
     );
 
     if (!kanJournalforingsoppgaveOpprettesiGosys) {
@@ -140,11 +150,23 @@ const InnholdForDokumenttypeAnnet: React.FC<Props> = ({
                 />
             )}
 
+            {personAvviker && (
+                <BekreftAvvikendePerson
+                    bekreftet={avvikendePersonBekreftet}
+                    setBekreftet={(bekreftet) => setBekreftetAvvikendeIdent(bekreftet ? identState.søkerId : undefined)}
+                />
+            )}
+
             <Button
                 size="small"
                 disabled={isSubmitDisabled}
                 onClick={() =>
-                    omfordel(journalpost?.journalpostId, identState.søkerId, fordelingState.valgtGosysKategori)
+                    omfordel(
+                        journalpost?.journalpostId,
+                        identState.søkerId,
+                        fordelingState.valgtGosysKategori,
+                        avvikendePersonBekreftet,
+                    )
                 }
                 data-test-id="oppretteGosysOppgaveBtn"
             >

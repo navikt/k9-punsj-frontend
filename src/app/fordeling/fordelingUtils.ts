@@ -3,6 +3,9 @@ import { IIdentState } from 'app/models/types/IdentState';
 import { IdentRules } from 'app/validation';
 import Fagsak, { FagsakForSelect } from 'app/types/Fagsak';
 
+export const personAvvikerFraJournalpost = (journalpost: IJournalpost | undefined, søkerId: string): boolean =>
+    !!journalpost?.norskIdent && !IdentRules.erUgyldigIdent(søkerId) && søkerId !== journalpost.norskIdent;
+
 export const checkIfFagsakMedValgtBehandlingsår = (
     fagsaker: FagsakForSelect[],
     isDokumenttypeMedBehandlingsårValg: boolean,

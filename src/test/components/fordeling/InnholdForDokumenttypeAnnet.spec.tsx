@@ -1,5 +1,6 @@
 import React from 'react';
-import { render } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { IntlProvider } from 'react-intl';
 
 import InnholdForDokumenttypeAnnet from '../../../app/fordeling/Komponenter/InnholdForDokumenttypeAnnet';
@@ -64,5 +65,65 @@ describe('InnholdForDokumenttypeAnnet', () => {
             }),
         );
         expect(props.hentGjelderKategorier).not.toHaveBeenCalled();
+    });
+
+    describe('når valgt person avviker fra journalposten', () => {
+        const identPåJournalpost = '24420167209';
+        const annenIdent = '18410162721';
+
+        const createGosysProps = (søkerId: string): Props => {
+            const props = createProps();
+            return {
+                ...props,
+                journalpost: { ...props.journalpost, norskIdent: identPåJournalpost },
+                sokersIdent: søkerId,
+                identState: { ...props.identState, søkerId },
+                kanJournalforingsoppgaveOpprettesiGosys: true,
+                fordelingState: {
+                    ...props.fordelingState,
+                    valgtGosysKategori: 'Annet',
+                    gosysGjelderKategorier: { Annet: 'Annet' },
+                },
+            };
+        };
+
+        const opprettKnapp = () => screen.getByRole('button', { name: 'fordeling.sakstype.ANNET' });
+        const bekreftCheckbox = () =>
+            screen.queryByRole('checkbox', { name: 'fordeling.gosys.avvikendePerson.bekreft' });
+
+        it('krever bekreftelse før oppgaven kan opprettes', async () => {
+            const props = createGosysProps(annenIdent);
+            render(renderContent(props));
+
+            expect(opprettKnapp()).toBeDisabled();
+
+            await userEvent.click(bekreftCheckbox()!);
+            await userEvent.click(opprettKnapp());
+
+            expect(props.omfordel).toHaveBeenCalledWith('123', annenIdent, 'Annet', true);
+        });
+
+        it('krever ny bekreftelse når en annen person velges', async () => {
+            const props = createGosysProps(annenIdent);
+            const { rerender } = render(renderContent(props));
+            await userEvent.click(bekreftCheckbox()!);
+            expect(opprettKnapp()).toBeEnabled();
+
+            rerender(renderContent(createGosysProps('01410150057')));
+
+            expect(bekreftCheckbox()).not.toBeChecked();
+            expect(opprettKnapp()).toBeDisabled();
+        });
+
+        it('viser ikke bekreftelse når identen er den samme som på journalposten', async () => {
+            const props = createGosysProps(identPåJournalpost);
+            render(renderContent(props));
+
+            expect(bekreftCheckbox()).not.toBeInTheDocument();
+
+            await userEvent.click(opprettKnapp());
+
+            expect(props.omfordel).toHaveBeenCalledWith('123', identPåJournalpost, 'Annet', false);
+        });
     });
 });

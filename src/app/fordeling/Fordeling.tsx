@@ -97,8 +97,12 @@ const Fordeling: React.FC = () => {
         (state: RootStateType) => state.authState.tilganger?.harHistoriskTilgang ?? false,
     );
 
-    const omfordel = (journalpostid: string, norskIdent: string, gosysKategori: string) =>
-        dispatch(omfordelAction(journalpostid, norskIdent, gosysKategori));
+    const omfordel = (
+        journalpostid: string,
+        norskIdent: string,
+        gosysKategori: string,
+        bekreftetAvvikendePerson?: boolean,
+    ) => dispatch(omfordelAction(journalpostid, norskIdent, gosysKategori, bekreftetAvvikendePerson));
     const resetBarn = () => dispatch(resetBarnAction());
     const setDokumenttype = (dokumenttype?: FordelingDokumenttype) => dispatch(setDokumenttypeAction(dokumenttype));
     const setFagsak = (fagsak?: Fagsak) => dispatch(setFagsakAction(fagsak));
