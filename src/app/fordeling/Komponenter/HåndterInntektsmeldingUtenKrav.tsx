@@ -22,6 +22,8 @@ import { settJournalpostPaaVent } from 'app/state/actions/FordelingSettPaaVentAc
 import { opprettGosysOppgave } from 'app/state/actions/GosysOppgaveActions';
 import OkGåTilLosModal from '../../components/okGåTilLosModal/OkGåTilLosModal';
 import SettPaaVentModal from '../../components/settPåVentModal/SettPåVentModal';
+import { personAvvikerFraJournalpost } from '../fordelingUtils';
+import BekreftAvvikendePerson from './BekreftAvvikendePerson';
 import ErrorModal from './ErrorModal';
 
 interface Props {
@@ -91,12 +93,29 @@ const HåndterInntektsmeldingUtenKrav: React.FC<Props> = ({ journalpost, søkerI
 
     const isSubmitDisabled = useMemo(() => IdentRules.erUgyldigIdent(søkerId), [søkerId]);
 
+    const personAvviker = personAvvikerFraJournalpost(journalpost, søkerId);
+    // Bekreftelsen gjelder bare identen som var valgt da den ble gitt.
+    const [bekreftetAvvikendeIdent, setBekreftetAvvikendeIdent] = useState<string | undefined>();
+    const avvikendePersonBekreftet = personAvviker && bekreftetAvvikendeIdent === søkerId;
+
     const getUtførValgKnapp = () => {
         if (skalOppretteGosysoppgaveForInntektsmeldingUtenKrav()) {
             return (
-                <Button size="small" onClick={() => setShowOpprettOppgaveIGosysModal(true)} disabled={isSubmitDisabled}>
-                    <FormattedMessage id="fordeling.sakstype.ANNET" />
-                </Button>
+                <>
+                    {personAvviker && (
+                        <BekreftAvvikendePerson
+                            bekreftet={avvikendePersonBekreftet}
+                            setBekreftet={(bekreftet) => setBekreftetAvvikendeIdent(bekreftet ? søkerId : undefined)}
+                        />
+                    )}
+                    <Button
+                        size="small"
+                        onClick={() => setShowOpprettOppgaveIGosysModal(true)}
+                        disabled={isSubmitDisabled || (personAvviker && !avvikendePersonBekreftet)}
+                    >
+                        <FormattedMessage id="fordeling.sakstype.ANNET" />
+                    </Button>
+                </>
             );
         }
 
@@ -194,7 +213,11 @@ const HåndterInntektsmeldingUtenKrav: React.FC<Props> = ({ journalpost, søkerI
                     open={!!journalpost && showOpprettOppgaveIGosysModal}
                     submitKnappText="modal.erdusikker.fortsett"
                     extraInfo={visBrevIkkeSendtInfoboks ? 'fordeling.inntektsmeldingUtenKrav.brevIkkeSendt' : undefined}
-                    onSubmit={() => dispatch(opprettGosysOppgave(journalpost.journalpostId, søkerId, 'Annet'))}
+                    onSubmit={() =>
+                        dispatch(
+                            opprettGosysOppgave(journalpost.journalpostId, søkerId, 'Annet', avvikendePersonBekreftet),
+                        )
+                    }
                     onClose={() => setShowOpprettOppgaveIGosysModal(false)}
                 />
             )}

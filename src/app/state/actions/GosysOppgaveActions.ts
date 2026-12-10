@@ -41,7 +41,8 @@ export const opprettGosysOppgaveResetAction = (): IOpprettGosysOppgaveResetActio
 });
 
 export const opprettGosysOppgave =
-    (journalpostid: string, norskident: string, gosysKategori: string) => (dispatch: any) => {
+    (journalpostid: string, norskident: string, gosysKategori: string, bekreftetAvvikendePerson = false) =>
+    (dispatch: any) => {
         dispatch(opprettGosysOppgaveRequestAction());
 
         post(
@@ -52,6 +53,7 @@ export const opprettGosysOppgave =
                 journalpostId: journalpostid,
                 norskIdent: norskident,
                 gjelder: gosysKategori,
+                bekreftetAvvikendePerson,
             },
             (response) => {
                 if (response.status === 200) {
