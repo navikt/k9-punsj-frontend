@@ -103,13 +103,18 @@ describe('InnholdForDokumenttypeAnnet', () => {
             expect(props.omfordel).toHaveBeenCalledWith('123', annenIdent, 'Annet', true);
         });
 
-        it('krever ny bekreftelse når en annen person velges', async () => {
+        it('krever ny bekreftelse ved personbytte og ved retur til den første personen', async () => {
             const props = createGosysProps(annenIdent);
             const { rerender } = render(renderContent(props));
             await userEvent.click(bekreftCheckbox()!);
             expect(opprettKnapp()).toBeEnabled();
 
             rerender(renderContent(createGosysProps('01410150057')));
+
+            expect(bekreftCheckbox()).not.toBeChecked();
+            expect(opprettKnapp()).toBeDisabled();
+
+            rerender(renderContent(props));
 
             expect(bekreftCheckbox()).not.toBeChecked();
             expect(opprettKnapp()).toBeDisabled();

@@ -86,8 +86,11 @@ const InnholdForDokumenttypeAnnet: React.FC<Props> = ({
     }, [identState.søkerId, intl]);
 
     const personAvviker = personAvvikerFraJournalpost(journalpost, identState.søkerId);
-    // Bekreftelsen gjelder bare identen som var valgt da den ble gitt.
     const [bekreftetAvvikendeIdent, setBekreftetAvvikendeIdent] = useState<string | undefined>();
+    if (bekreftetAvvikendeIdent !== undefined && bekreftetAvvikendeIdent !== identState.søkerId) {
+        setBekreftetAvvikendeIdent(undefined);
+    }
+
     const avvikendePersonBekreftet = personAvviker && bekreftetAvvikendeIdent === identState.søkerId;
 
     const isSubmitDisabled = useMemo(

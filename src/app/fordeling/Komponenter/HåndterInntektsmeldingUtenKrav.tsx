@@ -94,8 +94,11 @@ const HåndterInntektsmeldingUtenKrav: React.FC<Props> = ({ journalpost, søkerI
     const isSubmitDisabled = useMemo(() => IdentRules.erUgyldigIdent(søkerId), [søkerId]);
 
     const personAvviker = personAvvikerFraJournalpost(journalpost, søkerId);
-    // Bekreftelsen gjelder bare identen som var valgt da den ble gitt.
     const [bekreftetAvvikendeIdent, setBekreftetAvvikendeIdent] = useState<string | undefined>();
+    if (bekreftetAvvikendeIdent !== undefined && bekreftetAvvikendeIdent !== søkerId) {
+        setBekreftetAvvikendeIdent(undefined);
+    }
+
     const avvikendePersonBekreftet = personAvviker && bekreftetAvvikendeIdent === søkerId;
 
     const getUtførValgKnapp = () => {
