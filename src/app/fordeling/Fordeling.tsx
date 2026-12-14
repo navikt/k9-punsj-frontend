@@ -82,6 +82,12 @@ import {
 import './fordeling.css';
 
 const hentGosysFeilmeldingId = ({ status, feil }: IError) => {
+    if (status === 403) {
+        return 'fordeling.omfordeling.ingenTilgang';
+    }
+    if (status === 404) {
+        return 'fordeling.omfordeling.ikkeFunnet';
+    }
     if (status === 409 && feil === 'punsj://person-avviker-fra-journalpost') {
         return 'fordeling.omfordeling.avvikendePerson';
     }

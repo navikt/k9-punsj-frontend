@@ -72,6 +72,8 @@ describe(`Fordeling ${dokumenttype}`, { testIsolation: false, viewportWidth: 128
     });
 
     for (const { status, melding } of [
+        { status: 403, melding: 'Du har ikke tilgang til å opprette en journalføringsoppgave i Gosys.' },
+        { status: 404, melding: 'Fant ikke personen eller journalposten. Kontroller opplysningene.' },
         { status: 409, melding: 'Det oppsto en feil. Prøv igjen senere.' },
     ]) {
         it(`viser riktig feilmelding ved ${status} uten svarinnhold`, () => {
