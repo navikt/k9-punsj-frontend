@@ -2,6 +2,10 @@
 
 Kort logg over merkbare repo-endringer og oppsettendringer.
 
+### Bekreftelse ved opprettelse av Gosys-oppgave (2026-12-14)
+
+- Begge Fordeling-flytene bekrefter nå opprettelse av Gosys-oppgave. Ved avvik vises advarselen i dialogen, og bekreftelsen gjelder bare valgt person og journalpost.
+
 ### Ukentlig pakkevedlikehold (2026-12-08)
 
 - Oppdaterte 19 kvalifiserte direkte pakker i root og `server`, samordnet Storybook 10.6.10 og regenererte MSW-workeren.
