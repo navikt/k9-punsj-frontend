@@ -24,7 +24,7 @@ import {
     sakstyperMedPleietrengende,
 } from 'app/models/enums';
 import PunsjInnsendingType from 'app/models/enums/PunsjInnsendingType';
-import { IJournalpost } from 'app/models/types';
+import { IError, IJournalpost } from 'app/models/types';
 import { RootStateType } from 'app/state/RootState';
 import {
     lukkJournalpostOppgave as lukkJournalpostOppgaveAction,
@@ -81,6 +81,19 @@ import {
 
 import './fordeling.css';
 
+const hentGosysFeilmeldingId = ({ status, feil }: IError) => {
+    if (status === 403) {
+        return 'fordeling.omfordeling.ingenTilgang';
+    }
+    if (status === 404) {
+        return 'fordeling.omfordeling.ikkeFunnet';
+    }
+    if (status === 409 && feil === 'punsj://person-avviker-fra-journalpost') {
+        return 'fordeling.omfordeling.avvikendePerson';
+    }
+    return 'fordeling.omfordeling.feil';
+};
+
 // TODO Sjekke alle useEffect
 
 const Fordeling: React.FC = () => {
@@ -93,12 +106,17 @@ const Fordeling: React.FC = () => {
     const identState = useSelector((state: RootStateType) => state.identState);
     const fellesState = useSelector((state: RootStateType) => state.felles);
     const opprettIGosysState = useSelector((state: RootStateType) => state.opprettIGosys);
+    const gosysFeil = opprettIGosysState.gosysOppgaveRequestError;
     const harHistoriskTilgang = useSelector(
         (state: RootStateType) => state.authState.tilganger?.harHistoriskTilgang ?? false,
     );
 
-    const omfordel = (journalpostid: string, norskIdent: string, gosysKategori: string) =>
-        dispatch(omfordelAction(journalpostid, norskIdent, gosysKategori));
+    const omfordel = (
+        journalpostid: string,
+        norskIdent: string,
+        gosysKategori: string,
+        bekreftetAvvikendePerson?: boolean,
+    ) => dispatch(omfordelAction(journalpostid, norskIdent, gosysKategori, bekreftetAvvikendePerson));
     const resetBarn = () => dispatch(resetBarnAction());
     const setDokumenttype = (dokumenttype?: FordelingDokumenttype) => dispatch(setDokumenttypeAction(dokumenttype));
     const setFagsak = (fagsak?: Fagsak) => dispatch(setFagsakAction(fagsak));
@@ -625,9 +643,9 @@ const Fordeling: React.FC = () => {
                                 <FormattedMessage id="fordeling.infobox.jpErFerdigstiltOgUtenPleietrengende" />
                             </Alert>
                         )}
-                        {!!opprettIGosysState.gosysOppgaveRequestError && (
+                        {gosysFeil && (
                             <Alert size="small" variant="error" className="mb-5" data-test-id="opprettIGosysFeil">
-                                <FormattedMessage id="fordeling.omfordeling.feil" />
+                                <FormattedMessage id={hentGosysFeilmeldingId(gosysFeil)} />
                             </Alert>
                         )}
                         {erInntektsmeldingUtenKrav && (
