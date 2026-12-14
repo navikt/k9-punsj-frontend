@@ -39,6 +39,10 @@ describe(`Fordeling ${dokumenttype}`, { testIsolation: false, viewportWidth: 128
     });
 
     it('Test Opprett journalføringsoppgave i Gosys med feil svar fra serveren', () => {
+        cy.window().then(({ msw }) => {
+            msw.worker.use(http.post(ApiPath.OPPRETT_GOSYS_OPPGAVE, () => new HttpResponse(null, { status: 500 })));
+        });
+
         cy.findByText(valgteDokumentType).should('exist').click();
 
         cy.findByLabelText('Søkers fødselsnummer eller D-nummer:').should('exist').should('have.value', norskIdent);
@@ -48,8 +52,37 @@ describe(`Fordeling ${dokumenttype}`, { testIsolation: false, viewportWidth: 128
 
         cy.get('[data-test-id="okGåTilLosModal"]').should('not.exist');
 
-        cy.get('[data-test-id="opprettIGosysFeil"]').should('exist');
+        cy.get('[data-test-id="opprettIGosysFeil"]').should('contain.text', 'Det oppsto en feil. Prøv igjen senere.');
     });
+
+    it('viser at valgt person avviker fra journalposten når Gosys svarer med personkonflikt', () => {
+        cy.window().then(({ msw }) => {
+            msw.worker.use(
+                http.post(ApiPath.OPPRETT_GOSYS_OPPGAVE, () =>
+                    HttpResponse.json({ type: 'punsj://person-avviker-fra-journalpost' }, { status: 409 }),
+                ),
+            );
+        });
+
+        cy.get('[data-test-id="oppretteGosysOppgaveBtn"]').click();
+        cy.get('[data-test-id="opprettIGosysFeil"]').should(
+            'contain.text',
+            'Oppgaven ble ikke opprettet. Personen du har valgt, er ikke den samme som på journalposten.',
+        );
+    });
+
+    for (const { status, melding } of [
+        { status: 409, melding: 'Det oppsto en feil. Prøv igjen senere.' },
+    ]) {
+        it(`viser riktig feilmelding ved ${status} uten svarinnhold`, () => {
+            cy.window().then(({ msw }) => {
+                msw.worker.use(http.post(ApiPath.OPPRETT_GOSYS_OPPGAVE, () => new HttpResponse(null, { status })));
+            });
+
+            cy.get('[data-test-id="oppretteGosysOppgaveBtn"]').click();
+            cy.get('[data-test-id="opprettIGosysFeil"]').should('contain.text', melding);
+        });
+    }
 
     it('Test Opprett journalføringsoppgave i Gosys', () => {
         cy.window().then((window) => {

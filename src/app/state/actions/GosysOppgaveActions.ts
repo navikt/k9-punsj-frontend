@@ -1,6 +1,6 @@
 import { ApiPath } from 'app/apiConfig';
 import { IError } from 'app/models/types';
-import { convertResponseToError, post } from 'app/utils';
+import { convertProblemDetailToError, post } from 'app/utils';
 
 import { GosysOppgaveActionKeys } from '../../models/enums/GosysOppgaveActionKeys';
 import { IResetStateAction } from './GlobalActions';
@@ -55,11 +55,11 @@ export const opprettGosysOppgave =
                 gjelder: gosysKategori,
                 bekreftetAvvikendePerson,
             },
-            (response) => {
+            (response, responseData) => {
                 if (response.status === 200) {
                     return dispatch(opprettGosysOppgaveSuccessAction());
                 }
-                return dispatch(opprettGosysOppgaveErrorAction(convertResponseToError(response)));
+                return dispatch(opprettGosysOppgaveErrorAction(convertProblemDetailToError(response, responseData)));
             },
         );
     };
