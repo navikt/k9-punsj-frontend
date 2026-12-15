@@ -11,21 +11,34 @@ interface Props {
     open: boolean;
     submitKnappText: string;
     extraInfo?: string;
+    ariaLabel?: string;
+    extraContent?: React.ReactNode;
 
     onSubmit: () => void;
     onClose: () => void;
 }
 
-const ErDuSikkerModal = ({ melding, modalKey, open, onSubmit, onClose, submitKnappText, extraInfo }: Props) => (
+const ErDuSikkerModal = ({
+    melding,
+    modalKey,
+    open,
+    onSubmit,
+    onClose,
+    submitKnappText,
+    extraInfo,
+    ariaLabel,
+    extraContent,
+}: Props) => (
     <PunsjDialog
         key={modalKey}
         onOpenChange={(nextOpen) => !nextOpen && onClose()}
-        aria-label={modalKey}
+        aria-label={ariaLabel ?? modalKey}
         open={open}
         data-testid="erdusikkermodal"
     >
         <PunsjDialog.Body>
             <FormattedMessage id={melding} />
+            {extraContent}
 
             {extraInfo && (
                 <div>

@@ -7,6 +7,19 @@ const valgteDokumentType = 'Annet';
 
 const journalpostId = journalpost.journalpostId;
 const norskIdent = journalpost.norskIdent;
+const gosysBekreftelseSpørsmål = 'Er du sikker på at du vil opprette journalføringsoppgave i Gosys?';
+
+const bekreftGosysOppgave = () => {
+    cy.findByRole('dialog', { name: gosysBekreftelseSpørsmål }).within(() => {
+        cy.findByRole('button', { name: 'Opprett oppgave' }).click();
+    });
+};
+
+const åpneOgBekreftGosysOppgave = () => {
+    cy.get('[data-test-id="oppretteGosysOppgaveBtn"]').should('exist').should('not.be.disabled').click();
+    cy.findByRole('dialog', { name: gosysBekreftelseSpørsmål }).should('be.visible');
+    bekreftGosysOppgave();
+};
 
 describe(`Fordeling ${dokumenttype}`, { testIsolation: false, viewportWidth: 1280, viewportHeight: 1450 }, () => {
     it(`Åpne journalpost ${journalpostId} fra LOS`, () => {
@@ -48,7 +61,7 @@ describe(`Fordeling ${dokumenttype}`, { testIsolation: false, viewportWidth: 128
         cy.findByLabelText('Søkers fødselsnummer eller D-nummer:').should('exist').should('have.value', norskIdent);
         cy.get('[data-test-id="gosysKategoriSelect"]').should('exist').select('Omsorgspenger');
 
-        cy.get('[data-test-id="oppretteGosysOppgaveBtn"]').should('exist').should('not.be.disabled').click();
+        åpneOgBekreftGosysOppgave();
 
         cy.get('[data-test-id="okGåTilLosModal"]').should('not.exist');
 
@@ -64,7 +77,7 @@ describe(`Fordeling ${dokumenttype}`, { testIsolation: false, viewportWidth: 128
             );
         });
 
-        cy.get('[data-test-id="oppretteGosysOppgaveBtn"]').click();
+        åpneOgBekreftGosysOppgave();
         cy.get('[data-test-id="opprettIGosysFeil"]').should(
             'contain.text',
             'Oppgaven ble ikke opprettet. Personen du har valgt, er ikke den samme som på journalposten.',
@@ -81,7 +94,7 @@ describe(`Fordeling ${dokumenttype}`, { testIsolation: false, viewportWidth: 128
                 msw.worker.use(http.post(ApiPath.OPPRETT_GOSYS_OPPGAVE, () => new HttpResponse(null, { status })));
             });
 
-            cy.get('[data-test-id="oppretteGosysOppgaveBtn"]').click();
+            åpneOgBekreftGosysOppgave();
             cy.get('[data-test-id="opprettIGosysFeil"]').should('contain.text', melding);
         });
     }
@@ -92,7 +105,7 @@ describe(`Fordeling ${dokumenttype}`, { testIsolation: false, viewportWidth: 128
             worker.use(http.post(ApiPath.OPPRETT_GOSYS_OPPGAVE, () => HttpResponse.json({ status: 200 })));
         });
 
-        cy.get('[data-test-id="oppretteGosysOppgaveBtn"]').should('exist').should('not.be.disabled').click();
+        åpneOgBekreftGosysOppgave();
 
         cy.get('[data-test-id="opprettIGosysFeil"]').should('not.exist');
 

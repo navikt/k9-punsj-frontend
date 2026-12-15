@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 
 import { Alert, Button, TextField } from '@navikt/ds-react';
 import { FormattedMessage, useIntl } from 'react-intl';
@@ -18,7 +18,7 @@ import intlHelper from 'app/utils/intlUtils';
 
 import { erYngreEnn18år } from 'app/utils/validationHelpers';
 import { personAvvikerFraJournalpost } from '../fordelingUtils';
-import BekreftAvvikendePerson from './BekreftAvvikendePerson';
+import GosysOppgaveBekreftelseModal from './GosysOppgaveBekreftelseModal';
 import GosysGjelderKategorier from './GoSysGjelderKategorier';
 
 interface Props {
@@ -55,6 +55,12 @@ const InnholdForDokumenttypeAnnet: React.FC<Props> = ({
     setValgtGosysKategori,
 }: Props) => {
     const intl = useIntl();
+    const [bekreftelse, setBekreftelse] = useState<{
+        søkerId: string;
+        journalpostId: string;
+        journalpostIdent?: string;
+    }>();
+    const harSendtBekreftelse = useRef(false);
 
     const { gosysGjelderKategorier, isAwaitingGosysGjelderResponse, gosysGjelderKategorierError, valgtGosysKategori } =
         fordelingState;
@@ -86,20 +92,41 @@ const InnholdForDokumenttypeAnnet: React.FC<Props> = ({
     }, [identState.søkerId, intl]);
 
     const personAvviker = personAvvikerFraJournalpost(journalpost, identState.søkerId);
-    const [bekreftetAvvikendeIdent, setBekreftetAvvikendeIdent] = useState<string | undefined>();
-    if (bekreftetAvvikendeIdent !== undefined && bekreftetAvvikendeIdent !== identState.søkerId) {
-        setBekreftetAvvikendeIdent(undefined);
-    }
+    const bekreftelseGjelderNå =
+        bekreftelse?.søkerId === identState.søkerId &&
+        bekreftelse.journalpostId === journalpost.journalpostId &&
+        bekreftelse.journalpostIdent === journalpost.norskIdent;
 
-    const avvikendePersonBekreftet = personAvviker && bekreftetAvvikendeIdent === identState.søkerId;
+    useEffect(() => {
+        setBekreftelse(undefined);
+    }, [identState.søkerId, journalpost.journalpostId, journalpost.norskIdent]);
 
     const isSubmitDisabled = useMemo(
-        () =>
-            IdentRules.erUgyldigIdent(identState.søkerId) ||
-            !fordelingState.valgtGosysKategori ||
-            (personAvviker && !avvikendePersonBekreftet),
-        [identState.søkerId, fordelingState.valgtGosysKategori, personAvviker, avvikendePersonBekreftet],
+        () => IdentRules.erUgyldigIdent(identState.søkerId) || !fordelingState.valgtGosysKategori,
+        [identState.søkerId, fordelingState.valgtGosysKategori],
     );
+
+    const håndterOpprettOppgave = () => {
+        if (isSubmitDisabled) {
+            return;
+        }
+
+        harSendtBekreftelse.current = false;
+        setBekreftelse({
+            søkerId: identState.søkerId,
+            journalpostId: journalpost.journalpostId,
+            journalpostIdent: journalpost.norskIdent,
+        });
+    };
+
+    const bekreftOpprettOppgave = () => {
+        if (!bekreftelseGjelderNå || !bekreftelse || isSubmitDisabled || harSendtBekreftelse.current) {
+            return;
+        }
+
+        harSendtBekreftelse.current = true;
+        omfordel(journalpost.journalpostId, identState.søkerId, fordelingState.valgtGosysKategori, personAvviker);
+    };
 
     if (!kanJournalforingsoppgaveOpprettesiGosys) {
         return (
@@ -153,28 +180,23 @@ const InnholdForDokumenttypeAnnet: React.FC<Props> = ({
                 />
             )}
 
-            {personAvviker && (
-                <BekreftAvvikendePerson
-                    bekreftet={avvikendePersonBekreftet}
-                    setBekreftet={(bekreftet) => setBekreftetAvvikendeIdent(bekreftet ? identState.søkerId : undefined)}
-                />
-            )}
-
             <Button
                 size="small"
                 disabled={isSubmitDisabled}
-                onClick={() =>
-                    omfordel(
-                        journalpost?.journalpostId,
-                        identState.søkerId,
-                        fordelingState.valgtGosysKategori,
-                        avvikendePersonBekreftet,
-                    )
-                }
+                onClick={håndterOpprettOppgave}
                 data-test-id="oppretteGosysOppgaveBtn"
             >
                 <FormattedMessage id="fordeling.sakstype.ANNET" />
             </Button>
+
+            {bekreftelseGjelderNå && (
+                <GosysOppgaveBekreftelseModal
+                    personAvviker={personAvviker}
+                    visBrevIkkeSendtInfoboks={false}
+                    onSubmit={bekreftOpprettOppgave}
+                    onClose={() => setBekreftelse(undefined)}
+                />
+            )}
         </div>
     );
 };
