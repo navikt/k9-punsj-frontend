@@ -1,6 +1,6 @@
 import { ApiPath } from 'app/apiConfig';
 import { IError } from 'app/models/types';
-import { convertResponseToError, post } from 'app/utils';
+import { convertProblemDetailToError, post } from 'app/utils';
 
 import { GosysOppgaveActionKeys } from '../../models/enums/GosysOppgaveActionKeys';
 import { IResetStateAction } from './GlobalActions';
@@ -41,7 +41,8 @@ export const opprettGosysOppgaveResetAction = (): IOpprettGosysOppgaveResetActio
 });
 
 export const opprettGosysOppgave =
-    (journalpostid: string, norskident: string, gosysKategori: string) => (dispatch: any) => {
+    (journalpostid: string, norskident: string, gosysKategori: string, bekreftetAvvikendePerson = false) =>
+    (dispatch: any) => {
         dispatch(opprettGosysOppgaveRequestAction());
 
         post(
@@ -52,12 +53,13 @@ export const opprettGosysOppgave =
                 journalpostId: journalpostid,
                 norskIdent: norskident,
                 gjelder: gosysKategori,
+                bekreftetAvvikendePerson,
             },
-            (response) => {
+            (response, responseData) => {
                 if (response.status === 200) {
                     return dispatch(opprettGosysOppgaveSuccessAction());
                 }
-                return dispatch(opprettGosysOppgaveErrorAction(convertResponseToError(response)));
+                return dispatch(opprettGosysOppgaveErrorAction(convertProblemDetailToError(response, responseData)));
             },
         );
     };
