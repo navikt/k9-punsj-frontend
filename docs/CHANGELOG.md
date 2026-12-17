@@ -2,6 +2,12 @@
 
 Kort logg over merkbare repo-endringer og oppsettendringer.
 
+### Ukentlig pakkevedlikehold (2026-12-17)
+
+- Oppdaterte 24 kvalifiserte direkte patch- og minorpakker i root og `server`, inkludert React-verktøy, ESLint, Vite og serverpakker.
+- Oppdaterte Storybook til 11.0.3. Den innebygde TypeScript-analysen erstatter docgen-pluginen som trakk inn de sårbare versjonene av `glob` og `minimatch`.
+- Beholdt Faro 2.12.1 fordi `@nais/apm` 0.7.5 laster den versjonen. Funnene for `tar` via `node-gyp` gjenstår.
+
 ### Bekreftelse ved opprettelse av Gosys-oppgave (2026-12-14)
 
 - Begge Fordeling-flytene bekrefter nå opprettelse av Gosys-oppgave. Ved avvik vises advarselen i dialogen, og bekreftelsen gjelder bare valgt person og journalpost.
