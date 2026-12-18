@@ -424,6 +424,8 @@
     "skjema.arbeid.sn.virksomhetsnavn": "Hva heter virksomheten?",
 
     "skjema.arbeid.arbeidstidKalender.header": "Arbeidstid i søknadsperioden",
+    "skjema.arbeid.arbeidstidKalender.info.lengrePeriode": "Ved lik arbeidstid for en lengre periode, bruk knappen under og fyll inn perioden du vil registrere arbeidstid.",
+    "skjema.arbeid.arbeidstidKalender.info.maanedsvisning": "Ved variabel arbeidstid per dag eller uke, bruk kalender under månedsvisning for å velge dagene du vil registrere arbeidstid.",
 
     "skjema.sn.info": "Dersom søker etterrapporterer opplysninger om arbeidstid skal du kun fylle ut organisasjonsnummer og informasjon om arbeidstid.",
     "skjema.harSoekerDekketOmsorgsdager": "Har søker dekket 10 omsorgsdager?",
@@ -608,6 +610,8 @@
     "skjema.ompao.dateInput.label": "Søker er alene om omsorgen fra og med",
     "skjema.ompao.dateInput.errorSummaryHeading": "Du må fikse disse feilene før du kan sende inn punsjemeldingen.",
 
+    "tilsyn.kalender.info.lengrePeriode": "Når barnet har like mange timer med tilsyn hver dag i en lengre periode, bruk knappen under og fyll inn perioden.",
+    "tilsyn.kalender.info.maanedsvisning": "Når antall timer med tilsyn varierer, velg dagene du vil registrere i månedskalenderen.",
     "tilsyn.kalender.lengrePeriodeÅpen.btn": "Registrer tilsyn for en lengre periode",
 
     "tilsyn.kalender.tilsynPeriodeListe.modal.tittel": "Periode med tilsyn",
