@@ -11,5 +11,8 @@
     "startPage.feil.ugyldigJournalpostId": "Journalpost-ID-en er ikkje gyldig.",
 
     "skjema.arbeid.arbeidstidKalender.info.lengrePeriode": "Ved lik arbeidstid i ein lengre periode, bruk knappen under og fyll inn perioden du vil registrere arbeidstid for.",
-    "skjema.arbeid.arbeidstidKalender.info.maanedsvisning": "Ved variabel arbeidstid per dag eller veke, bruk kalenderen under månadsvising for å velje dagane du vil registrere arbeidstid for."
+    "skjema.arbeid.arbeidstidKalender.info.maanedsvisning": "Ved variabel arbeidstid per dag eller veke, bruk kalenderen under månadsvising for å velje dagane du vil registrere arbeidstid for.",
+
+    "tilsyn.kalender.info.lengrePeriode": "Når barnet har like mange timar med tilsyn kvar dag i ein lengre periode, bruk knappen under og fyll inn perioden.",
+    "tilsyn.kalender.info.maanedsvisning": "Når talet på timar med tilsyn varierer, vel dagane du vil registrere i månadskalenderen."
 }

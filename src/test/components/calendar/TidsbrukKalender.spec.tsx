@@ -62,7 +62,6 @@ describe('TidsbrukKalender', () => {
 
         expect(screen.getByTestId('calendar-grid-date-2026-01-15')).toHaveClass('calendarGrid__day--selected');
         expect(screen.getByText('Valgt i denne måneden: 1 dag')).toBeInTheDocument();
-        expect(screen.getByText('Fortsett nederst for å registrere')).toBeInTheDocument();
         expect(screen.queryByRole('button', { name: 'Registrer tid' })).not.toBeInTheDocument();
     });
 });

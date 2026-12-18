@@ -107,6 +107,7 @@ describe('TidsbrukKalenderContainer', () => {
         expect(screen.getByTestId('calendar-grid-date-2026-01-15')).toHaveClass('calendarGrid__day--selected');
         expect(screen.getByText('Valgte dager: 1')).toBeInTheDocument();
         expect(screen.getByRole('button', { name: 'Registrer tid' })).toBeInTheDocument();
+        expect(screen.getByText('Fortsett nederst for å registrere')).toBeInTheDocument();
 
         await clickExpansionCardByText('Februar 2026');
 
@@ -117,6 +118,32 @@ describe('TidsbrukKalenderContainer', () => {
         expect(screen.getByTestId('calendar-grid-date-2026-01-15')).toHaveClass('calendarGrid__day--selected');
         expect(screen.getByTestId('calendar-grid-date-2026-02-16')).toHaveClass('calendarGrid__day--selected');
         expect(screen.getByText('Valgte dager: 2')).toBeInTheDocument();
+    });
+
+    it('viser hjelpetekst for sletting når utvalget inneholder en registrert dag', async () => {
+        renderWithIntl(
+            <TidsbrukKalenderContainer
+                gyldigePerioder={[{ fom: '2026-01-15', tom: '2026-01-16' }]}
+                kalenderdager={[
+                    {
+                        date: new Date(2026, 0, 16),
+                        tid: { timer: '4', minutter: '0' },
+                        tidOpprinnelig: { timer: '7', minutter: '30' },
+                    },
+                ]}
+                ModalContent={<TestModalContent />}
+                dateContentRenderer={() => () => null}
+                slettPeriode={() => undefined}
+            />,
+        );
+
+        await userEvent.click(screen.getByTestId('calendar-grid-date-2026-01-15'));
+        expect(screen.getByText('Fortsett nederst for å registrere')).toBeInTheDocument();
+
+        await userEvent.click(screen.getByTestId('calendar-grid-date-2026-01-16'));
+        expect(screen.getByText('Fortsett nederst for å slette registrert tid')).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Slett registrert tid' })).toBeInTheDocument();
+        expect(screen.queryByText('Fortsett nederst for å registrere')).not.toBeInTheDocument();
     });
 
     it('teller hver dag bare én gang ved valg av et område med Shift', async () => {

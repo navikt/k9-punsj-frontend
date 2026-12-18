@@ -115,6 +115,11 @@ const TidsbrukKalenderContainer = ({
     );
     const kanRegistrereTid = selectedDates.length > 0 && !hasSelectedDisabledDate && !someSelectedDaysHaveContent;
     const kanSletteTid = selectedDates.length > 0 && someSelectedDaysHaveContent;
+    const handlingstekst = kanRegistrereTid
+        ? 'Fortsett nederst for å registrere'
+        : kanSletteTid
+          ? 'Fortsett nederst for å slette registrert tid'
+          : undefined;
 
     useOnClickOutside(kalenderContainerRef, (event) => {
         if (visModal) {
@@ -147,6 +152,7 @@ const TidsbrukKalenderContainer = ({
                             kalenderdager={kalenderdagerIÅr}
                             selectedDates={selectedDates}
                             setSelectedDates={setSelectedDates}
+                            handlingstekst={handlingstekst}
                             visÅrWrapper={!skalSkjuleÅrWrapper}
                         />
                     </div>

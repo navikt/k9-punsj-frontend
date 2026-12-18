@@ -14,6 +14,7 @@ type Props = {
     dateContentRenderer: (date: Date, isDisabled?: boolean) => React.ReactNode;
     selectedDates: Date[];
     setSelectedDates: React.Dispatch<React.SetStateAction<Date[]>>;
+    handlingstekst?: string;
     visÅrWrapper?: boolean;
 };
 
@@ -24,6 +25,7 @@ const TidsbrukKalenderÅr = ({
     kalenderdager,
     selectedDates,
     setSelectedDates,
+    handlingstekst,
     visÅrWrapper = true,
 }: Props) => {
     const harRegistrerteDager = kalenderdager.length > 0;
@@ -59,6 +61,7 @@ const TidsbrukKalenderÅr = ({
                         kalenderdager={filteredKalenderdager}
                         selectedDates={selectedDates}
                         setSelectedDates={setSelectedDates}
+                        handlingstekst={handlingstekst}
                     />
                 </div>
             );

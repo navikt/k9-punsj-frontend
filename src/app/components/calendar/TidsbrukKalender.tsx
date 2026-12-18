@@ -23,6 +23,7 @@ interface OwnProps {
     tittelRenderer?: (date: Date) => React.ReactNode;
     selectedDates: Date[];
     setSelectedDates: React.Dispatch<React.SetStateAction<Date[]>>;
+    handlingstekst?: string;
 }
 
 export const TidsbrukKalender = ({
@@ -33,6 +34,7 @@ export const TidsbrukKalender = ({
     tittelRenderer = getMonthAndYear,
     selectedDates,
     setSelectedDates,
+    handlingstekst,
 }: OwnProps) => {
     const [shiftKeydown, setShiftKeydown] = useState(false);
     const [previouslySelectedDate, setPreviouslySelectedDate] = useState<Date | null>(null);
@@ -178,12 +180,12 @@ export const TidsbrukKalender = ({
                             dateContentRenderer={dateContentRenderer}
                             selectedDates={selectedDates}
                         />
-                        {selectedDates.length > 0 && (
+                        {(valgteDagerIMåned.length > 0 || handlingstekst) && (
                             <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2">
                                 {valgteDagerIMåned.length > 0 && (
                                     <BodyShort>{`Valgt i denne måneden: ${valgteDagerIMåned.length} ${valgteDagerIMåned.length === 1 ? 'dag' : 'dager'}`}</BodyShort>
                                 )}
-                                <BodyShort>Fortsett nederst for å registrere</BodyShort>
+                                {handlingstekst && <BodyShort>{handlingstekst}</BodyShort>}
                             </div>
                         )}
                     </div>

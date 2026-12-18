@@ -610,6 +610,8 @@
     "skjema.ompao.dateInput.label": "Søker er alene om omsorgen fra og med",
     "skjema.ompao.dateInput.errorSummaryHeading": "Du må fikse disse feilene før du kan sende inn punsjemeldingen.",
 
+    "tilsyn.kalender.info.lengrePeriode": "Når barnet har like mange timer med tilsyn hver dag i en lengre periode, bruk knappen under og fyll inn perioden.",
+    "tilsyn.kalender.info.maanedsvisning": "Når antall timer med tilsyn varierer, velg dagene du vil registrere i månedskalenderen.",
     "tilsyn.kalender.lengrePeriodeÅpen.btn": "Registrer tilsyn for en lengre periode",
 
     "tilsyn.kalender.tilsynPeriodeListe.modal.tittel": "Periode med tilsyn",
