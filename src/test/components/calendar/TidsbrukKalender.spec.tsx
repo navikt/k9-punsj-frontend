@@ -41,17 +41,6 @@ describe('TidsbrukKalender', () => {
         expect(container).toBeEmptyDOMElement();
     });
 
-    it('clears selected dates on escape', async () => {
-        renderKalender();
-        await åpneKalender();
-
-        fireEvent.click(screen.getByTestId('calendar-grid-date-2026-01-15'));
-        expect(screen.getByTestId('calendar-grid-date-2026-01-15')).toHaveClass('calendarGrid__day--selected');
-
-        fireEvent.keyDown(document, { key: 'Escape' });
-        expect(screen.getByTestId('calendar-grid-date-2026-01-15')).not.toHaveClass('calendarGrid__day--selected');
-    });
-
     it('selects a date range with shift', async () => {
         renderKalender();
         await åpneKalender();

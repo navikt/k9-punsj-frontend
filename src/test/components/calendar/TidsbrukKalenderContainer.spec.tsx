@@ -114,6 +114,82 @@ describe('TidsbrukKalenderContainer', () => {
         expect(screen.getByText('Valgte dager: 2')).toBeInTheDocument();
     });
 
+    it('fjerner valgte dager med Escape når alle år er lukket', async () => {
+        renderWithIntl(
+            <TidsbrukKalenderContainer
+                gyldigePerioder={[
+                    { fom: '2025-12-15', tom: '2025-12-16' },
+                    { fom: '2026-01-15', tom: '2026-01-16' },
+                ]}
+                kalenderdager={[]}
+                ModalContent={<TestModalContent />}
+                dateContentRenderer={() => () => null}
+                slettPeriode={() => undefined}
+            />,
+        );
+
+        await clickExpansionCardByText('2026');
+        await clickExpansionCardByText('Januar 2026');
+        fireEvent.click(screen.getByTestId('calendar-grid-date-2026-01-15'));
+        expect(screen.getByText('Valgte dager: 1')).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Registrer tid' })).toBeInTheDocument();
+
+        await clickExpansionCardByText('2026');
+        expect(screen.getByText('Valgte dager: 1')).toBeInTheDocument();
+        await userEvent.keyboard('{Escape}');
+
+        expect(screen.queryByText('Valgte dager: 1')).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Registrer tid' })).not.toBeInTheDocument();
+
+        await clickExpansionCardByText('2026');
+        await clickExpansionCardByText('Januar 2026');
+        expect(screen.getByTestId('calendar-grid-date-2026-01-15')).not.toHaveClass('calendarGrid__day--selected');
+    });
+
+    it('fjerner valgte dager med Escape når en måned er åpen', async () => {
+        renderWithIntl(
+            <TidsbrukKalenderContainer
+                gyldigePerioder={[{ fom: '2026-01-15', tom: '2026-01-16' }]}
+                kalenderdager={[]}
+                ModalContent={<TestModalContent />}
+                dateContentRenderer={() => () => null}
+                slettPeriode={() => undefined}
+            />,
+        );
+
+        await clickExpansionCardByText('Januar 2026');
+        fireEvent.click(screen.getByTestId('calendar-grid-date-2026-01-15'));
+        expect(screen.getByTestId('calendar-grid-date-2026-01-15')).toHaveClass('calendarGrid__day--selected');
+
+        await userEvent.keyboard('{Escape}');
+
+        expect(screen.getByTestId('calendar-grid-date-2026-01-15')).not.toHaveClass('calendarGrid__day--selected');
+        expect(screen.queryByText('Valgte dager: 1')).not.toBeInTheDocument();
+    });
+
+    it('lukker registreringsdialogen og fjerner valgte dager med Escape', async () => {
+        renderWithIntl(
+            <TidsbrukKalenderContainer
+                gyldigePerioder={[{ fom: '2026-01-15', tom: '2026-01-16' }]}
+                kalenderdager={[]}
+                ModalContent={<TestModalContent />}
+                dateContentRenderer={() => () => null}
+                slettPeriode={() => undefined}
+            />,
+        );
+
+        await clickExpansionCardByText('Januar 2026');
+        fireEvent.click(screen.getByTestId('calendar-grid-date-2026-01-15'));
+        await userEvent.click(screen.getByRole('button', { name: 'Registrer tid' }));
+        expect(screen.getByRole('dialog', { name: 'Modal' })).toBeInTheDocument();
+
+        await userEvent.keyboard('{Escape}');
+
+        expect(screen.queryByRole('dialog', { name: 'Modal' })).not.toBeInTheDocument();
+        expect(screen.queryByText('Valgte dager: 1')).not.toBeInTheDocument();
+        expect(screen.getByTestId('calendar-grid-date-2026-01-15')).not.toHaveClass('calendarGrid__day--selected');
+    });
+
     it('åpner den delte modalen fra action bar under kalenderne', async () => {
         renderWithIntl(
             <TidsbrukKalenderContainer

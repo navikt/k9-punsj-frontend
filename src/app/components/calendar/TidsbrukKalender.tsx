@@ -43,9 +43,6 @@ export const TidsbrukKalender = ({
             if (event.key === 'Shift') {
                 setShiftKeydown(true);
             }
-            if (event.key === 'Escape') {
-                setSelectedDates([]);
-            }
         };
         const onKeyUp = (event: KeyboardEvent) => {
             if (event.key === 'Shift') {
@@ -59,7 +56,7 @@ export const TidsbrukKalender = ({
             document.removeEventListener('keydown', onKeyDown);
             document.removeEventListener('keyup', onKeyUp);
         };
-    }, [setSelectedDates]);
+    }, []);
 
     const formatDate = useCallback((date: string | Date) => dayjs(date).format('YYYY-MM-DD'), []);
 

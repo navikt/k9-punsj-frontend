@@ -1,6 +1,6 @@
 import dayjs from 'dayjs';
 import { groupBy } from 'lodash';
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { TrashIcon } from '@navikt/aksel-icons';
 import { BodyShort, Button } from '@navikt/ds-react';
@@ -38,6 +38,16 @@ const TidsbrukKalenderContainer = ({
     const kalenderContainerRef = useRef<HTMLDivElement>(null);
     const [selectedDates, setSelectedDates] = useState<Date[]>([]);
     const [visModal, setVisModal] = useState(false);
+
+    useEffect(() => {
+        const onKeyDown = (event: KeyboardEvent) => {
+            if (event.key === 'Escape') {
+                setSelectedDates([]);
+            }
+        };
+        document.addEventListener('keydown', onKeyDown);
+        return () => document.removeEventListener('keydown', onKeyDown);
+    }, []);
 
     const dateRanges = useMemo(
         () =>
