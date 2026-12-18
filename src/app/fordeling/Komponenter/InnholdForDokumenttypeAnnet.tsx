@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 
 import { Alert, Button, TextField } from '@navikt/ds-react';
 import { FormattedMessage, useIntl } from 'react-intl';
@@ -17,6 +17,8 @@ import Fagsak from 'app/types/Fagsak';
 import intlHelper from 'app/utils/intlUtils';
 
 import { erYngreEnn18år } from 'app/utils/validationHelpers';
+import { personAvvikerFraJournalpost } from '../fordelingUtils';
+import GosysOppgaveBekreftelseModal from './GosysOppgaveBekreftelseModal';
 import GosysGjelderKategorier from './GoSysGjelderKategorier';
 
 interface Props {
@@ -53,6 +55,12 @@ const InnholdForDokumenttypeAnnet: React.FC<Props> = ({
     setValgtGosysKategori,
 }: Props) => {
     const intl = useIntl();
+    const [bekreftelse, setBekreftelse] = useState<{
+        søkerId: string;
+        journalpostId: string;
+        journalpostIdent?: string;
+    }>();
+    const harSendtBekreftelse = useRef(false);
 
     const { gosysGjelderKategorier, isAwaitingGosysGjelderResponse, gosysGjelderKategorierError, valgtGosysKategori } =
         fordelingState;
@@ -83,10 +91,42 @@ const InnholdForDokumenttypeAnnet: React.FC<Props> = ({
         return undefined;
     }, [identState.søkerId, intl]);
 
+    const personAvviker = personAvvikerFraJournalpost(journalpost, identState.søkerId);
+    const bekreftelseGjelderNå =
+        bekreftelse?.søkerId === identState.søkerId &&
+        bekreftelse.journalpostId === journalpost.journalpostId &&
+        bekreftelse.journalpostIdent === journalpost.norskIdent;
+
+    useEffect(() => {
+        setBekreftelse(undefined);
+    }, [identState.søkerId, journalpost.journalpostId, journalpost.norskIdent]);
+
     const isSubmitDisabled = useMemo(
         () => IdentRules.erUgyldigIdent(identState.søkerId) || !fordelingState.valgtGosysKategori,
         [identState.søkerId, fordelingState.valgtGosysKategori],
     );
+
+    const håndterOpprettOppgave = () => {
+        if (isSubmitDisabled) {
+            return;
+        }
+
+        harSendtBekreftelse.current = false;
+        setBekreftelse({
+            søkerId: identState.søkerId,
+            journalpostId: journalpost.journalpostId,
+            journalpostIdent: journalpost.norskIdent,
+        });
+    };
+
+    const bekreftOpprettOppgave = () => {
+        if (!bekreftelseGjelderNå || !bekreftelse || isSubmitDisabled || harSendtBekreftelse.current) {
+            return;
+        }
+
+        harSendtBekreftelse.current = true;
+        omfordel(journalpost.journalpostId, identState.søkerId, fordelingState.valgtGosysKategori, personAvviker);
+    };
 
     if (!kanJournalforingsoppgaveOpprettesiGosys) {
         return (
@@ -143,13 +183,20 @@ const InnholdForDokumenttypeAnnet: React.FC<Props> = ({
             <Button
                 size="small"
                 disabled={isSubmitDisabled}
-                onClick={() =>
-                    omfordel(journalpost?.journalpostId, identState.søkerId, fordelingState.valgtGosysKategori)
-                }
+                onClick={håndterOpprettOppgave}
                 data-test-id="oppretteGosysOppgaveBtn"
             >
                 <FormattedMessage id="fordeling.sakstype.ANNET" />
             </Button>
+
+            {bekreftelseGjelderNå && (
+                <GosysOppgaveBekreftelseModal
+                    personAvviker={personAvviker}
+                    visBrevIkkeSendtInfoboks={false}
+                    onSubmit={bekreftOpprettOppgave}
+                    onClose={() => setBekreftelse(undefined)}
+                />
+            )}
         </div>
     );
 };

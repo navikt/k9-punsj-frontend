@@ -388,7 +388,9 @@ test('sender brev på valgt fagsak, hindrer duplikat og lukker oppgaven etter ny
         expect(await initialJournalpost.json()).toEqual(journalpost);
 
         await page.getByText('Skjul', { exact: true }).click();
-        await page.getByRole('radio', { name: 'Ja' }).check();
+        const bekreftSøker = page.getByRole('radio', { name: 'Ja', exact: true });
+        await bekreftSøker.press('Space');
+        await expect(bekreftSøker).toBeChecked();
         const caseSelect = page.getByLabel('Velg fagsak');
         await caseSelect.selectOption(FAGSAK.fagsakId);
         await expect(caseSelect).toHaveValue(FAGSAK.fagsakId);

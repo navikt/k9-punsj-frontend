@@ -2,6 +2,20 @@
 
 Kort logg over merkbare repo-endringer og oppsettendringer.
 
+### Rettet Node.js-sårbarhet (2026-12-18)
+
+- Oppdaterte de sju GitHub Actions-pinnene til Node.js 26.15.1 for å rette CVE-2026-143945. Container-imaget beholder `node:26-slim`-taggen; produksjonsruntime må verifiseres etter rebuild og utrulling.
+
+### Ukentlig pakkevedlikehold (2026-12-17)
+
+- Oppdaterte 24 kvalifiserte direkte patch- og minorpakker i root og `server`, inkludert React-verktøy, ESLint, Vite og serverpakker.
+- Oppdaterte Storybook til 11.0.3. Den innebygde TypeScript-analysen erstatter docgen-pluginen som trakk inn de sårbare versjonene av `glob` og `minimatch`.
+- Beholdt Faro 2.12.1 fordi `@nais/apm` 0.7.5 laster den versjonen. Funnene for `tar` via `node-gyp` gjenstår.
+
+### Bekreftelse ved opprettelse av Gosys-oppgave (2026-12-14)
+
+- Begge Fordeling-flytene bekrefter nå opprettelse av Gosys-oppgave. Ved avvik vises advarselen i dialogen, og bekreftelsen gjelder bare valgt person og journalpost.
+
 ### Ukentlig pakkevedlikehold (2026-12-08)
 
 - Oppdaterte 19 kvalifiserte direkte pakker i root og `server`, samordnet Storybook 10.6.10 og regenererte MSW-workeren.

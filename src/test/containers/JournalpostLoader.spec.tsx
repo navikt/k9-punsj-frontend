@@ -8,7 +8,7 @@ import { rootReducer } from 'app/state/RootState';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { IntlProvider } from 'react-intl';
 import { Provider } from 'react-redux';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import { Link, MemoryRouter, Route, Routes } from 'react-router';
 import journalpostFixture from '../../mocks/fixtures/jpPSB300.json';
 
 const JOURNALPOST_ID = journalpostFixture.journalpostId;
@@ -41,12 +41,13 @@ const apiResponse = (body: unknown, status: number) =>
         headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
     });
 
-const renderJournalpostLoader = () => {
+const renderJournalpostLoader = (id = JOURNALPOST_ID) => {
     const store = configureStore({ reducer: rootReducer });
     return render(
         <Provider store={store}>
             <IntlProvider locale="nb" messages={messages}>
-                <MemoryRouter initialEntries={[`/journalpost/${JOURNALPOST_ID}`]}>
+                <MemoryRouter initialEntries={[`/journalpost/${id}`]}>
+                    <Link to="/journalpost/12345abc">Gå til ugyldig journalpost</Link>
                     <Routes>
                         <Route
                             path="/journalpost/:journalpostid/*"
@@ -77,6 +78,49 @@ afterEach(() => {
 });
 
 describe('JournalpostLoader', () => {
+    it.each(['12345abc', '12345%0A'])('viser feil uten å sende forespørsel for ugyldig rute-ID %s', async (id) => {
+        renderJournalpostLoader(id);
+
+        expect(await screen.findByRole('alert')).toHaveTextContent('Journalpost-ID-en er ugyldig.');
+        expect(requests).toHaveLength(0);
+    });
+
+    it('skjuler lastet innhold ved navigering til ugyldig ID uten nytt API-kall', async () => {
+        const user = userEvent.setup();
+        replies.push(apiResponse(journalpostFixture, 200));
+        renderJournalpostLoader();
+        expect(await screen.findByTestId('journalpostinnhold')).toBeVisible();
+
+        await user.click(screen.getByRole('link', { name: 'Gå til ugyldig journalpost' }));
+
+        expect(await screen.findByRole('alert')).toHaveTextContent('Journalpost-ID-en er ugyldig.');
+        expect(screen.queryByTestId('journalpostinnhold')).not.toBeInTheDocument();
+        expect(screen.queryByRole('button')).not.toBeInTheDocument();
+        expect(requests).toHaveLength(1);
+    });
+
+    it('skjuler handlingen for en foreldet konflikt når ruten blir ugyldig', async () => {
+        const user = userEvent.setup();
+        replies.push(apiResponse({ type: 'punsj://ikke-støttet-journalpost' }, 409));
+        renderJournalpostLoader();
+        expect(await screen.findByRole('button', { name: 'Lukk oppgaven i punsj' })).toBeVisible();
+
+        await user.click(screen.getByRole('link', { name: 'Gå til ugyldig journalpost' }));
+
+        expect(await screen.findByRole('alert')).toHaveTextContent('Journalpost-ID-en er ugyldig.');
+        expect(screen.queryByRole('button', { name: 'Lukk oppgaven i punsj' })).not.toBeInTheDocument();
+        expect(requests).toHaveLength(1);
+    });
+
+    it.each(['200', '00012'])('sender gyldig ID %s uendret i forespørselen', async (id) => {
+        replies.push(apiResponse({ ...journalpostFixture, journalpostId: id }, 200));
+        renderJournalpostLoader(id);
+
+        expect(await screen.findByTestId('journalpostinnhold')).toBeVisible();
+        expect(requests).toHaveLength(1);
+        expect(requests[0]?.url).toBe(ApiPath.JOURNALPOST_GET.replace('{journalpostId}', id));
+    });
+
     it('viser lasting til journalposten er hentet med GET og viser deretter innholdet', async () => {
         let resolveJournalpost: (response: Response) => void = () => {
             throw new Error('Journalpostresponsen er ikke klargjort.');
@@ -187,10 +231,7 @@ describe('JournalpostLoader', () => {
         },
     ])('lukker journalposten: $name', async ({ status, body, message }) => {
         const user = userEvent.setup();
-        replies.push(
-            apiResponse({ type: 'punsj://ikke-støttet-journalpost' }, 409),
-            apiResponse(body, status),
-        );
+        replies.push(apiResponse({ type: 'punsj://ikke-støttet-journalpost' }, 409), apiResponse(body, status));
 
         renderJournalpostLoader();
 
