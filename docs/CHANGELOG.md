@@ -2,6 +2,14 @@
 
 Kort logg over merkbare repo-endringer og oppsettendringer.
 
+### Delt månedskalender i arbeidstid, tilsyn og fravær (2026-12-18)
+
+- Beholder valgte dager på tvers av måneder og samler registrering og sletting i én felles handlingsrad. Gjelder arbeidstid i PSB og PLS, omsorgstilbud i PSB og fravær i OLP.
+- Teller hver dag én gang ved valg med Shift. Escape fjerner valget også når alle årskort er lukket.
+- La til hjelpetekst om lengre perioder over kalenderne for arbeidstid og omsorgstilbud. Hjelpeteksten under måneden følger handlingen som er tilgjengelig.
+- Fremhever faktisk tid, viser antall registrerte dager per år og åpner paneler med registreringer automatisk. Viser månedene direkte ved ett år med høyst seks måneder.
+- Justerte linjebrytingen i arbeidsgivervalget og rettet en oppdatering av React-tilstand under visning av feltfeil i PLS.
+
 ### Rettet Node.js-sårbarhet (2026-12-18)
 
 - Oppdaterte de sju GitHub Actions-pinnene til Node.js 26.15.1 for å rette CVE-2026-143945. Container-imaget beholder `node:26-slim`-taggen; produksjonsruntime må verifiseres etter rebuild og utrulling.
@@ -112,13 +120,6 @@ Kort logg over merkbare repo-endringer og oppsettendringer.
 ### Sikkerhetsoppdatering av Node.js (2026-10-23)
 
 - Oppdaterte CI til Node.js 26.12.1 for å rette Node2Shell (CVE-2026-111497) og samordnet CI og produksjon på Node.js 26.
-
-### Delt månedskalender i arbeidstid, tilsyn og fravær (2026-10-20)
-
-- Beholder markerte dager på tvers av måneder og samler registrering og sletting i én felles handlingsrad. Gjelder arbeidstid i PSB og PLS, omsorgstilbud i PSB og fravær i OLP.
-- La til hjelpetekst over arbeidstidskalenderen og i månedene, og fremhevet faktisk tid i kalenderdagene.
-- Viser antall registrerte dager per år og åpner paneler med registreringer automatisk. Skjuler årsnivået når kalenderen bare inneholder ett år med høyst seks måneder.
-- Rettet linjebryting i arbeidsgivervalg og fjernet state-oppdatering under rendering ved feilvisning i PLS.
 
 ### Majoroppdateringer av pakker (2026-10-20)
 
