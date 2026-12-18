@@ -2,6 +2,10 @@
 
 Kort logg over merkbare repo-endringer og oppsettendringer.
 
+### Rettet Node.js-sårbarhet (2026-12-18)
+
+- Oppdaterte de sju GitHub Actions-pinnene til Node.js 26.15.1 for å rette CVE-2026-143945. Container-imaget beholder `node:26-slim`-taggen; produksjonsruntime må verifiseres etter rebuild og utrulling.
+
 ### Ukentlig pakkevedlikehold (2026-12-17)
 
 - Oppdaterte 24 kvalifiserte direkte patch- og minorpakker i root og `server`, inkludert React-verktøy, ESLint, Vite og serverpakker.
