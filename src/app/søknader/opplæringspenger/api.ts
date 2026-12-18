@@ -90,7 +90,7 @@ export const opprettSoeknad = (
     return post(ApiPath.OLP_SOKNAD_CREATE, undefined, undefined, {
         journalpostId,
         norskIdent: ident,
-        pleietrengendeId,
+        pleietrengendeIdent: pleietrengendeId,
         k9saksnummer: resolvedK9saksnummer,
     }).then((response) => {
         if (!response.ok) {

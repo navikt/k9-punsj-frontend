@@ -357,7 +357,7 @@ export function submitPLSSoknad(norskIdent: string, soeknadId: string) {
 }
 
 export function validerPLSSoknad(soknad: IPLSSoknadUt, erMellomlagring?: boolean) {
-    const norskIdent: string = !soknad.soeknadId ? '' : soknad.soeknadId;
+    const norskIdent: string = !soknad.soekerId ? '' : soknad.soekerId;
 
     return (dispatch: any) => {
         dispatch(validerPLSSoknadRequestAction());

@@ -82,11 +82,11 @@ const JournalpostLoader: React.FC<Props> = ({ renderOnLoadComplete }: Props) => 
     }
 
     if (journalpostNotFound) {
-        return renderErrorAlert('startPage.feil.journalpost', 'journalpostNotFound');
+        return renderErrorAlert('startPage.feil.journalpost');
     }
 
     if (journalpostForbidden) {
-        return renderErrorAlert('startPage.feil.ikketilgang', 'journalpostForbidden');
+        return renderErrorAlert('startPage.feil.ikketilgang');
     }
 
     if (lukkOppgaveDone) {
@@ -101,9 +101,12 @@ const JournalpostLoader: React.FC<Props> = ({ renderOnLoadComplete }: Props) => 
                 pendingLukkDebuggJp={pendinglukkDebuggJp}
                 lukkDebuggJpStatus={lukkDebuggJpStatus}
                 handleLukkDebugg={handleLukkDebugg}
-                data-testid="journalpostConflictComponent"
             />
         );
+    }
+
+    if (journalpostConflict) {
+        return renderErrorAlert('startPage.feil.internalServerError');
     }
 
     if (journalpostRequestError) {
