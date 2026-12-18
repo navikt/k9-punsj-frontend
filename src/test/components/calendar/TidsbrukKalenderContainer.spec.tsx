@@ -2,11 +2,16 @@ import React from 'react';
 
 import { fireEvent, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import dayjs from 'dayjs';
 
+import type { ModalContentProps } from 'app/components/calendar/TidsbrukKalender';
 import TidsbrukKalenderContainer from 'app/components/calendar/TidsbrukKalenderContainer';
 import { renderWithIntl } from '../../testUtils';
 
 const TestModalContent = () => <div>Modal content</div>;
+const SelectedDatesModalContent = ({ selectedDates }: ModalContentProps) => (
+    <div data-testid="selected-dates">{selectedDates?.map((date) => dayjs(date).format('YYYY-MM-DD')).join(', ')}</div>
+);
 
 const clickExpansionCardByText = async (text: string) => {
     const expansionHeading = await screen.findByText(text);
@@ -112,6 +117,62 @@ describe('TidsbrukKalenderContainer', () => {
         expect(screen.getByTestId('calendar-grid-date-2026-01-15')).toHaveClass('calendarGrid__day--selected');
         expect(screen.getByTestId('calendar-grid-date-2026-02-16')).toHaveClass('calendarGrid__day--selected');
         expect(screen.getByText('Valgte dager: 2')).toBeInTheDocument();
+    });
+
+    it('teller hver dag bare én gang ved valg av et område med Shift', async () => {
+        const user = userEvent.setup();
+        renderWithIntl(
+            <TidsbrukKalenderContainer
+                gyldigePerioder={[{ fom: '2026-01-15', tom: '2026-01-16' }]}
+                kalenderdager={[]}
+                ModalContent={<SelectedDatesModalContent />}
+                dateContentRenderer={() => () => null}
+                slettPeriode={() => undefined}
+            />,
+        );
+
+        await clickExpansionCardByText('Januar 2026');
+        await user.keyboard('{Shift>}');
+        await user.click(screen.getByTestId('calendar-grid-date-2026-01-15'));
+        await user.click(screen.getByTestId('calendar-grid-date-2026-01-16'));
+        await user.keyboard('{/Shift}');
+
+        expect(screen.getByTestId('calendar-grid-date-2026-01-15')).toHaveClass('calendarGrid__day--selected');
+        expect(screen.getByTestId('calendar-grid-date-2026-01-16')).toHaveClass('calendarGrid__day--selected');
+        expect(screen.getByText('Valgte dager: 2')).toBeInTheDocument();
+
+        await user.click(screen.getByRole('button', { name: 'Registrer tid' }));
+        expect(screen.getByTestId('selected-dates')).toHaveTextContent(/^2026-01-15, 2026-01-16$/);
+    });
+
+    it('beholder andre måneder og utelater helgedager ved valg av område med Shift', async () => {
+        const user = userEvent.setup();
+        renderWithIntl(
+            <TidsbrukKalenderContainer
+                gyldigePerioder={[
+                    { fom: '2026-01-15', tom: '2026-01-19' },
+                    { fom: '2026-02-16', tom: '2026-02-16' },
+                ]}
+                kalenderdager={[]}
+                ModalContent={<SelectedDatesModalContent />}
+                dateContentRenderer={() => () => null}
+                slettPeriode={() => undefined}
+            />,
+        );
+
+        await clickExpansionCardByText('Februar 2026');
+        await user.click(screen.getByTestId('calendar-grid-date-2026-02-16'));
+        await clickExpansionCardByText('Januar 2026');
+        await user.keyboard('{Shift>}');
+        await user.click(screen.getByTestId('calendar-grid-date-2026-01-15'));
+        await user.click(screen.getByTestId('calendar-grid-date-2026-01-19'));
+        await user.keyboard('{/Shift}');
+
+        expect(screen.getByText('Valgte dager: 4')).toBeInTheDocument();
+        await user.click(screen.getByRole('button', { name: 'Registrer tid' }));
+        expect(screen.getByTestId('selected-dates')).toHaveTextContent(
+            /^2026-02-16, 2026-01-15, 2026-01-16, 2026-01-19$/,
+        );
     });
 
     it('fjerner valgte dager med Escape når alle år er lukket', async () => {

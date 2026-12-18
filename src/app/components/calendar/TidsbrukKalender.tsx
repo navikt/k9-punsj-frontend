@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { BodyShort, ExpansionCard, Heading, Label } from '@navikt/ds-react';
 import dayjs from 'dayjs';
-import { uniq } from 'lodash';
+import { uniqBy } from 'lodash';
 
 import { KalenderDag } from 'app/models/KalenderDag';
 import { getDatesInDateRange, getDatesInMonth, getMonthAndYear, isDateInDates, isWeekend } from 'app/utils';
@@ -96,7 +96,7 @@ export const TidsbrukKalender = ({
 
     const selectDates = (dates: Date[]) => {
         setSelectedDates((currentSelectedDates) =>
-            uniq([...currentSelectedDates, ...dates]).filter((date) =>
+            uniqBy([...currentSelectedDates, ...dates], formatDate).filter((date) =>
                 disabledDates.every((disabledDate) => !dayjs(disabledDate).isSame(date)),
             ),
         );
