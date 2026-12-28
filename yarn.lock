@@ -6432,7 +6432,7 @@ __metadata:
     re-resizable: "npm:6.11.3"
     react: "npm:19.3.1"
     react-dom: "npm:19.3.1"
-    react-hook-form: "npm:7.93.0"
+    react-hook-form: "npm:7.94.0"
     react-intl: "npm:12.2.3"
     react-redux: "npm:9.3.1"
     react-router: "npm:8.5.4"
@@ -7829,16 +7829,16 @@ __metadata:
   languageName: node
   linkType: hard
 
-"react-hook-form@npm:7.93.0":
-  version: 7.93.0
-  resolution: "react-hook-form@npm:7.93.0"
+"react-hook-form@npm:7.94.0":
+  version: 7.94.0
+  resolution: "react-hook-form@npm:7.94.0"
   peerDependencies:
     "@types/react": "*"
     react: ^16.8.0 || ^17 || ^18 || ^19
   peerDependenciesMeta:
     "@types/react":
       optional: true
-  checksum: 10/323bdebbda67e8c447632a71c3ed12c6213274d15548087bcc86830aa878e34290655f906f726a12bbd4b708c6d0afd90ec773883bd7a943ac1e99c582a26fe0
+  checksum: 10/c62045ccded404edadbf62962dfcefe74c88a5907de1db85e21ff515fda9c99c2d6dd6d162f21e8a83092ac9ead06be03f14e701e482bd29c2b900b24dd0366d
   languageName: node
   linkType: hard
 
